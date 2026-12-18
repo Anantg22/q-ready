@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 218 32% 7%;
+  --foreground: 204 33% 94%;
+  --card: 218 25% 10%;
+  --card-foreground: 204 33% 94%;
+  --muted: 218 19% 15%;
+  --muted-foreground: 210 16% 68%;
+  --primary: 191 92% 48%;
+  --primary-foreground: 218 32% 7%;
+  --border: 215 20% 20%;
+  --ring: 191 92% 48%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: Arial, Helvetica, sans-serif;
+}
