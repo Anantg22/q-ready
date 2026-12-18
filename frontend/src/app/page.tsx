@@ -1,33 +1,42 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
-import { Activity, AlertTriangle, Building2, CheckCircle2, ClipboardList, FileText, Gauge, Layers3, LayoutDashboard, LockKeyhole, Map, Play, Plus, RefreshCw, Settings, ShieldCheck, Truck, Zap } from "lucide-react";
-import { api, apiBaseUrl, Asset, AssetPayload, Finding, NormalizedOutput, Organization, OrganizationGovernance, OrganizationPayload, OrganizationRisk, OrganizationRoadmap, Report, RiskScore, RoadmapItem, ScanResult } from "@/lib/api";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { RefreshCw, Settings } from "lucide-react";
+
+import {
+  api,
+  Asset,
+  AssetPayload,
+  Finding,
+  Organization,
+  OrganizationGovernance,
+  OrganizationPayload,
+  OrganizationRisk,
+  OrganizationRoadmap,
+  Report,
+  RiskScore,
+  ScanResult,
+} from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { View, ScanStage, stages, emptyOrg, emptyAsset } from "@/lib/options";
+import { inputClass, Placeholder, EmptyWorkspace, Loading, Status } from "@/components/common";
+import { MenuButton, Sidebar } from "@/components/app-shell";
+import { Landing } from "@/components/landing";
+import { Overview } from "@/components/views/overview";
+import { AssetsView } from "@/components/views/assets";
+import { FindingsView } from "@/components/views/findings";
+import { RiskView } from "@/components/views/risk";
+import { RoadmapView } from "@/components/views/roadmap";
+import { GovernanceView } from "@/components/views/governance";
+import { ReportsView } from "@/components/views/reports";
+import { seedDemoOrganization } from "@/lib/demo-seed";
 import { PqcPaymentDemo } from "@/components/pqc-payment-demo";
 import { VendorReadiness } from "@/components/vendor-readiness";
 
-type View = "overview" | "assets" | "findings" | "risk" | "roadmap" | "governance" | "vendors" | "pqc" | "reports" | "settings";
-type ScanStage = "idle" | "validating" | "tls" | "certificate" | "classifying" | "exposure" | "risk";
-const orgTypes = ["Bank", "NBFC", "Fintech", "IFSC Entity", "Other Financial Institution"];
-const assetTypes = ["Website", "API", "Customer Portal", "Payment Gateway", "Partner API", "Other"];
-const sensitivities = ["Public", "Internal", "Confidential", "Highly Confidential"];
-const horizons = ["Less than 1 year", "1\u20135 years", "5+ years"];
-const criticalities = ["Low", "Medium", "High", "Critical"];
-const exposures = ["Public", "Restricted", "Partner", "Internal"];
-const agilities = ["High", "Medium", "Low", "Unknown"];
-const nav: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "assets", label: "Assets", icon: LockKeyhole }, { id: "findings", label: "Findings", icon: Activity }, { id: "risk", label: "Quantum Risk", icon: Gauge }, { id: "roadmap", label: "Migration Roadmap", icon: Map }, { id: "governance", label: "Governance Alignment", icon: ClipboardList }, { id: "vendors", label: "Vendor Readiness", icon: Truck }, { id: "pqc", label: "Quantum-Safe Payments", icon: ShieldCheck }, { id: "reports", label: "Reports", icon: FileText }, { id: "settings", label: "Settings", icon: Settings },
-];
-const stages: { id: ScanStage; label: string }[] = [
-  { id: "validating", label: "Validating target" }, { id: "tls", label: "Collecting TLS information" }, { id: "certificate", label: "Analyzing certificate" }, { id: "classifying", label: "Classifying cryptography" }, { id: "exposure", label: "Evaluating quantum exposure" }, { id: "risk", label: "Calculating risk" },
-];
-const emptyOrg: OrganizationPayload = { name: "", organization_type: "Fintech", industry: "" };
-const emptyAsset: AssetPayload = { hostname: "", url: "", asset_name: "", asset_type: "Website", data_sensitivity: "Confidential", confidentiality_horizon: "1\u20135 years", business_criticality: "High", internet_exposure: "Public", crypto_agility_readiness: "Unknown", status: "Active" };
-
 export default function Home() {
   const [view, setView] = useState<View>("overview");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
   const [orgs, setOrgs] = useState<Organization[]>([]);
   const [orgId, setOrgId] = useState<number | null>(null);
   const [assets, setAssets] = useState<Asset[]>([]);
@@ -56,107 +65,294 @@ export default function Home() {
   const asset = useMemo(() => assets.find((item) => item.id === assetId) ?? assets[0] ?? null, [assets, assetId]);
   const filtered = findings.filter((finding) => {
     const owningAsset = assets.find((item) => item.id === finding.asset_id);
-    return (severity === "All" || finding.severity === severity) && (category === "All" || finding.category === category) && (assetFilter === "All" || owningAsset?.asset_name === assetFilter) && (quantum === "All" || finding.quantum_relevance === quantum);
+    return (
+      (severity === "All" || finding.severity === severity) &&
+      (category === "All" || finding.category === category) &&
+      (assetFilter === "All" || owningAsset?.asset_name === assetFilter) &&
+      (quantum === "All" || finding.quantum_relevance === quantum)
+    );
   });
-  const filteredRoadmap = (roadmap?.items ?? []).filter((item) => (roadmapAsset === "All" || item.asset === roadmapAsset) && (roadmapPriority === "All" || item.priority === roadmapPriority));
+  const filteredRoadmap = (roadmap?.items ?? []).filter(
+    (item) =>
+      (roadmapAsset === "All" || item.asset === roadmapAsset) &&
+      (roadmapPriority === "All" || item.priority === roadmapPriority),
+  );
   const critical = findings.filter((item) => item.severity === "Critical").length;
   const high = findings.filter((item) => item.severity === "High").length;
   const hndl = Object.values(risks).filter((risk) => ["High", "Critical"].includes(risk.hndl.level)).length;
-  const latest = Object.values(scans).sort((a, b) => new Date(b.started_at).getTime() - new Date(a.started_at).getTime())[0];
+  const latest = Object.values(scans).sort(
+    (a, b) => new Date(b.started_at).getTime() - new Date(a.started_at).getTime(),
+  )[0];
 
   async function refresh(preferredOrgId?: number) {
-    setError(""); setLoading(true);
+    setError("");
+    setLoading(true);
     try {
       const orgList = await api.listOrganizations();
       setOrgs(orgList);
       const nextOrgId = preferredOrgId ?? orgId ?? orgList[0]?.id ?? null;
       setOrgId(nextOrgId);
-      if (!nextOrgId) { setAssets([]); setFindings([]); setRisks({}); setOrgRisk(null); setRoadmap(null); setGovernance(null); setReports([]); setScans({}); return; }
-      const [assetList, orgFindings] = await Promise.all([api.listAssets(nextOrgId), api.getOrganizationFindings(nextOrgId)]);
-      setAssets(assetList); setFindings(orgFindings); setAssetId((current) => current && assetList.some((item) => item.id === current) ? current : assetList[0]?.id ?? null);
+      if (!nextOrgId) {
+        setAssets([]);
+        setFindings([]);
+        setRisks({});
+        setOrgRisk(null);
+        setRoadmap(null);
+        setGovernance(null);
+        setReports([]);
+        setScans({});
+        return;
+      }
+      const [assetList, orgFindings] = await Promise.all([
+        api.listAssets(nextOrgId),
+        api.getOrganizationFindings(nextOrgId),
+      ]);
+      setAssets(assetList);
+      setFindings(orgFindings);
+      setAssetId((current) =>
+        current && assetList.some((item) => item.id === current) ? current : (assetList[0]?.id ?? null),
+      );
       const riskSettled = await Promise.allSettled(assetList.map((item) => api.getAssetRisk(item.id)));
       const nextRisks: Record<number, RiskScore> = {};
-      riskSettled.forEach((result) => { if (result.status === "fulfilled") nextRisks[result.value.asset_id] = result.value; });
+      riskSettled.forEach((result) => {
+        if (result.status === "fulfilled") nextRisks[result.value.asset_id] = result.value;
+      });
       setRisks(nextRisks);
       const scanSettled = await Promise.allSettled(assetList.map((item) => api.getScanStatus(item.id)));
       const nextScans: Record<number, ScanResult> = {};
-      scanSettled.forEach((result) => { if (result.status === "fulfilled") nextScans[result.value.asset_id] = result.value; });
+      scanSettled.forEach((result) => {
+        if (result.status === "fulfilled") nextScans[result.value.asset_id] = result.value;
+      });
       setScans(nextScans);
-      const [nextOrgRisk, nextRoadmap, nextGovernance, nextReports] = await Promise.all([api.getOrganizationRisk(nextOrgId), api.getOrganizationRoadmap(nextOrgId), api.getOrganizationGovernance(nextOrgId), api.listOrganizationReports(nextOrgId)]);
-      setOrgRisk(nextOrgRisk); setRoadmap(nextRoadmap); setGovernance(nextGovernance); setReports(nextReports);
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to load Q-Ready data"); }
-    finally { setLoading(false); }
+      const [nextOrgRisk, nextRoadmap, nextGovernance, nextReports] = await Promise.all([
+        api.getOrganizationRisk(nextOrgId),
+        api.getOrganizationRoadmap(nextOrgId),
+        api.getOrganizationGovernance(nextOrgId),
+        api.listOrganizationReports(nextOrgId),
+      ]);
+      setOrgRisk(nextOrgRisk);
+      setRoadmap(nextRoadmap);
+      setGovernance(nextGovernance);
+      setReports(nextReports);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to load Q-Ready data");
+    } finally {
+      setLoading(false);
+    }
   }
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => {
+    refresh();
+  }, []);
 
-  async function createOrg(event: FormEvent<HTMLFormElement>) { event.preventDefault(); setBusy(true); setError(""); setMessage(""); try { const created = await api.createOrganization(orgForm); setOrgForm(emptyOrg); setMessage("Organization created."); setView("assets"); await refresh(created.id); } catch (caught) { setError(caught instanceof Error ? caught.message : "Organization could not be created"); } finally { setBusy(false); } }
-  async function createAsset(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (!orgId) return; setBusy(true); setError(""); setMessage(""); try { const created = await api.createAsset(orgId, assetForm); setAssetForm(emptyAsset); setAssetId(created.id); setMessage("Asset added. Run a scan to collect TLS evidence."); await refresh(orgId); } catch (caught) { setError(caught instanceof Error ? caught.message : "Asset could not be created"); } finally { setBusy(false); } }
+  async function createOrg(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const created = await api.createOrganization(orgForm);
+      setOrgForm(emptyOrg);
+      setMessage("Organization created.");
+      setView("assets");
+      await refresh(created.id);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Organization could not be created");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function createAsset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!orgId) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const created = await api.createAsset(orgId, assetForm);
+      setAssetForm(emptyAsset);
+      setAssetId(created.id);
+      setMessage("Asset added. Run a scan to collect TLS evidence.");
+      await refresh(orgId);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Asset could not be created");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function runScan(id: number, scanner: "demo" | "openssl" = "demo") {
-    setBusy(true); setError(""); setMessage(""); let index = 0; setScanStage(stages[index].id);
-    const timer = window.setInterval(() => { index = Math.min(index + 1, stages.length - 1); setScanStage(stages[index].id); }, 550);
-    try { const scan = await api.runScan(id, scanner); setScans((current) => ({ ...current, [id]: scan })); scan.scan_status === "failed" ? setError(scan.error_message ?? "Scan failed. No findings were fabricated.") : setMessage(`${scanner === "openssl" ? "Live OpenSSL" : "Demo"} scan completed and findings normalized.`); await refresh(orgId ?? undefined); setView("assets"); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : "Scan request failed"); }
-    finally { window.clearInterval(timer); setScanStage("idle"); setBusy(false); }
+    setBusy(true);
+    setError("");
+    setMessage("");
+    let index = 0;
+    setScanStage(stages[index].id);
+    const timer = window.setInterval(() => {
+      index = Math.min(index + 1, stages.length - 1);
+      setScanStage(stages[index].id);
+    }, 550);
+    try {
+      const scan = await api.runScan(id, scanner);
+      setScans((current) => ({ ...current, [id]: scan }));
+      scan.scan_status === "failed"
+        ? setError(scan.error_message ?? "Scan failed. No findings were fabricated.")
+        : setMessage(`${scanner === "openssl" ? "Live OpenSSL" : "Demo"} scan completed and findings normalized.`);
+      await refresh(orgId ?? undefined);
+      setView("assets");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Scan request failed");
+    } finally {
+      window.clearInterval(timer);
+      setScanStage("idle");
+      setBusy(false);
+    }
   }
   async function exploreDemo() {
-    setBusy(true); setError(""); setMessage("");
+    setBusy(true);
+    setError("");
+    setMessage("");
     try {
-      const demoOrg = await api.createOrganization({ name: "Q-Ready Demo Fintech", organization_type: "Fintech", industry: "Digital Payments" });
-      const demoAssets: AssetPayload[] = [
-        { hostname: "legacy-api.demo.q-ready.local", url: "https://legacy-api.demo.q-ready.local", asset_name: "Legacy Payments API", asset_type: "Payment Gateway", data_sensitivity: "Highly Confidential", confidentiality_horizon: "5+ years", business_criticality: "Critical", internet_exposure: "Public", crypto_agility_readiness: "Unknown", status: "Active" },
-        { hostname: "partner-api.demo.q-ready.local", url: "https://partner-api.demo.q-ready.local", asset_name: "Partner Settlement API", asset_type: "Partner API", data_sensitivity: "Confidential", confidentiality_horizon: "1\u20135 years", business_criticality: "High", internet_exposure: "Partner", crypto_agility_readiness: "Medium", status: "Active" },
-        { hostname: "modern.demo.q-ready.local", url: "https://modern.demo.q-ready.local", asset_name: "Modern Customer Portal", asset_type: "Customer Portal", data_sensitivity: "Confidential", confidentiality_horizon: "1\u20135 years", business_criticality: "High", internet_exposure: "Public", crypto_agility_readiness: "High", status: "Active" },
-        { hostname: "pq-gateway.demo.q-ready.local", url: "https://pq-gateway.demo.q-ready.local", asset_name: "Quantum-Safe Payments Gateway", asset_type: "Payment Gateway", data_sensitivity: "Highly Confidential", confidentiality_horizon: "5+ years", business_criticality: "Critical", internet_exposure: "Public", crypto_agility_readiness: "High", status: "Active" },
-      ];
-      const created = [] as Asset[]; for (const payload of demoAssets) created.push(await api.createAsset(demoOrg.id, payload)); for (const item of created) await api.runScan(item.id, "demo");
-      const [legacyApi, partnerApi, modernPortal, pqGateway] = created;
-      const vendorBase = { cbom_provided: false, crypto_agility_clause: false, contract_renewal_year: null, notes: null };
-      const edge = await api.createVendor(demoOrg.id, { ...vendorBase, name: "EdgeShield CDN", category: "CDN / WAF", service_endpoint: "pq-edge.demo.q-ready.local", data_access: "Customer personal data", criticality: "High", supported_asset_ids: [modernPortal.id, pqGateway.id], pq_roadmap: "Published", pq_target_year: 2026, hybrid_tls_support: "Yes", pq_signature_support: "Planned", cbom_provided: true, crypto_agility_clause: true });
-      const gateway = await api.createVendor(demoOrg.id, { ...vendorBase, name: "SwiftPay Gateway", category: "Payment gateway", service_endpoint: "partner-gw.demo.q-ready.local", data_access: "Payment data", criticality: "Critical", supported_asset_ids: [legacyApi.id, partnerApi.id], pq_roadmap: "Shared privately", pq_target_year: 2028, hybrid_tls_support: "Yes", pq_signature_support: "Unknown", contract_renewal_year: 2027 });
-      await api.createVendor(demoOrg.id, { ...vendorBase, name: "CoreLedger Banking Suite", category: "Core banking", service_endpoint: null, data_access: "Payment data", criticality: "Critical", supported_asset_ids: [legacyApi.id], pq_roadmap: "Published", pq_target_year: 2031, hybrid_tls_support: "Planned", pq_signature_support: "Planned" });
-      for (const vendor of [edge, gateway]) await api.scanVendor(vendor.id, "demo");
-      setMessage("Demo assessment created using real backend APIs and deterministic scanner results."); setView("overview"); await refresh(demoOrg.id);
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "Demo setup failed"); } finally { setBusy(false); }
+      const demoOrg = await seedDemoOrganization();
+      setMessage("Demo assessment created using real backend APIs and deterministic scanner results.");
+      setView("overview");
+      await refresh(demoOrg.id);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Demo setup failed");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function generateReport() {
     if (!orgId) return;
-    setBusy(true); setError(""); setMessage("");
-    try { const report = await api.generateOrganizationReport(orgId); setReports((current) => [report, ...current.filter((item) => item.id !== report.id)]); setMessage("Report generated from scanner-backed evidence and deterministic risk data."); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : "Report could not be generated"); }
-    finally { setBusy(false); }
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const report = await api.generateOrganizationReport(orgId);
+      setReports((current) => [report, ...current.filter((item) => item.id !== report.id)]);
+      setMessage("Report generated from scanner-backed evidence and deterministic risk data.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Report could not be generated");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function renderView() {
     if (view === "pqc") return <PqcPaymentDemo />;
     if (!org) return <EmptyWorkspace onStart={() => setView("assets")} />;
-    if (view === "overview") return <Overview organization={org} orgRisk={orgRisk} assets={assets} critical={critical} high={high} hndl={hndl} latest={latest} risks={risks} findings={findings} />;
-    if (view === "assets") return <AssetsView assets={assets} selected={asset} risk={asset ? risks[asset.id] : undefined} scan={asset ? scans[asset.id] : undefined} findings={asset ? findings.filter((item) => item.asset_id === asset.id) : []} orgForm={orgForm} assetForm={assetForm} setOrgForm={setOrgForm} setAssetForm={setAssetForm} createOrg={createOrg} createAsset={createAsset} selectAsset={setAssetId} runScan={runScan} busy={busy} scanStage={scanStage} />;
-    if (view === "findings") return <FindingsView findings={filtered} allFindings={findings} assets={assets} filters={{ severity, category, assetFilter, quantum }} setters={{ setSeverity, setCategory, setAssetFilter, setQuantum }} />;
+    if (view === "overview")
+      return (
+        <Overview
+          organization={org}
+          orgRisk={orgRisk}
+          assets={assets}
+          critical={critical}
+          high={high}
+          hndl={hndl}
+          latest={latest}
+          risks={risks}
+          findings={findings}
+        />
+      );
+    if (view === "assets")
+      return (
+        <AssetsView
+          assets={assets}
+          selected={asset}
+          risk={asset ? risks[asset.id] : undefined}
+          scan={asset ? scans[asset.id] : undefined}
+          findings={asset ? findings.filter((item) => item.asset_id === asset.id) : []}
+          orgForm={orgForm}
+          assetForm={assetForm}
+          setOrgForm={setOrgForm}
+          setAssetForm={setAssetForm}
+          createOrg={createOrg}
+          createAsset={createAsset}
+          selectAsset={setAssetId}
+          runScan={runScan}
+          busy={busy}
+          scanStage={scanStage}
+        />
+      );
+    if (view === "findings")
+      return (
+        <FindingsView
+          findings={filtered}
+          allFindings={findings}
+          assets={assets}
+          filters={{ severity, category, assetFilter, quantum }}
+          setters={{ setSeverity, setCategory, setAssetFilter, setQuantum }}
+        />
+      );
     if (view === "risk") return <RiskView orgRisk={orgRisk} risks={risks} assets={assets} />;
-    if (view === "roadmap") return <RoadmapView items={filteredRoadmap} allItems={roadmap?.items ?? []} assets={assets} filters={{ asset: roadmapAsset, priority: roadmapPriority }} setters={{ setAsset: setRoadmapAsset, setPriority: setRoadmapPriority }} />;
+    if (view === "roadmap")
+      return (
+        <RoadmapView
+          items={filteredRoadmap}
+          allItems={roadmap?.items ?? []}
+          assets={assets}
+          filters={{ asset: roadmapAsset, priority: roadmapPriority }}
+          setters={{ setAsset: setRoadmapAsset, setPriority: setRoadmapPriority }}
+        />
+      );
     if (view === "governance") return <GovernanceView governance={governance} />;
     if (view === "vendors") return <VendorReadiness key={org.id} orgId={org.id} assets={assets} />;
-    if (view === "reports") return <ReportsView reports={reports} generateReport={generateReport} busy={busy} cbomUrl={orgId ? api.cbomUrl(orgId) : null} />;
-    return <Placeholder icon={Settings} title="Settings" body="Scanner mode, API configuration, and organization preferences can be managed here later. No secrets are stored in the frontend." />;
+    if (view === "reports")
+      return (
+        <ReportsView
+          reports={reports}
+          generateReport={generateReport}
+          busy={busy}
+          cbomUrl={orgId ? api.cbomUrl(orgId) : null}
+        />
+      );
+    return (
+      <Placeholder
+        icon={Settings}
+        title="Settings"
+        body="Scanner mode, API configuration, and organization preferences can be managed here later. No secrets are stored in the frontend."
+      />
+    );
   }
 
   return (
     <main className="min-h-screen bg-background text-foreground">
       <div className="flex min-h-screen">
-        <aside className="hidden w-72 border-r border-border bg-[#07111f] px-5 py-6 xl:block">
-          <Brand />
-          <nav className="mt-10 space-y-1">
-            {nav.map((item) => <Button key={item.id} type="button" variant={view === item.id ? "secondary" : "ghost"} className="w-full justify-start gap-3" onClick={() => setView(item.id)}><item.icon className="h-4 w-4" aria-hidden="true" />{item.label}</Button>)}
-          </nav>
-        </aside>
+        <Sidebar view={view} onSelect={setView} mobileOpen={menuOpen} onClose={closeMenu} />
         <section className="flex min-w-0 flex-1 flex-col">
           <header className="border-b border-border bg-[#081322] px-5 py-4 md:px-8">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div><p className="text-sm text-muted-foreground">Public cryptographic footprint</p><h1 className="text-2xl font-semibold tracking-normal">Q-Ready Quantum Readiness Console</h1></div>
+              <div className="flex items-center gap-3">
+                <MenuButton onClick={() => setMenuOpen(true)} />
+                <div>
+                  <p className="text-sm text-muted-foreground">Public cryptographic footprint</p>
+                  <h1 className="text-2xl font-semibold tracking-normal">Q-Ready Quantum Readiness Console</h1>
+                </div>
+              </div>
               <div className="flex flex-wrap items-center gap-3">
-                <select className={inputClass + " min-w-64"} value={orgId ?? ""} onChange={(event) => refresh(Number(event.target.value))}><option value="" disabled>Select organization</option>{orgs.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
-                <Button type="button" variant="secondary" onClick={() => refresh(orgId ?? undefined)} disabled={loading}><RefreshCw className="h-4 w-4" aria-hidden="true" />Refresh</Button>
+                <select
+                  className={inputClass + " min-w-0 flex-1 sm:min-w-64"}
+                  value={orgId ?? ""}
+                  onChange={(event) => refresh(Number(event.target.value))}
+                >
+                  <option value="" disabled>
+                    Select organization
+                  </option>
+                  {orgs.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => refresh(orgId ?? undefined)}
+                  disabled={loading}
+                >
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  Refresh
+                </Button>
               </div>
             </div>
           </header>
@@ -170,88 +366,3 @@ export default function Home() {
     </main>
   );
 }
-
-function Overview({ organization, orgRisk, assets, critical, high, hndl, latest, risks, findings }: { organization: Organization; orgRisk: OrganizationRisk | null; assets: Asset[]; critical: number; high: number; hndl: number; latest?: ScanResult; risks: Record<number, RiskScore>; findings: Finding[] }) {
-  const score = Math.round(orgRisk?.total_score ?? 0); const label = orgRisk?.risk_label ?? "Low"; const dims = orgRisk?.asset_scores.length ? averageDimensions(orgRisk.asset_scores) : zeroDimensions;
-  return <div className="space-y-4"><div className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr]"><Card><CardHeader><CardTitle>{organization.name}</CardTitle></CardHeader><CardContent><div className="flex flex-col gap-6 sm:flex-row sm:items-center"><ScoreRing score={score} label={label} /><div><p className="text-sm uppercase text-muted-foreground">Quantum Risk</p><p className="mt-2 text-2xl font-semibold tracking-normal">{label}</p><p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{orgRisk?.rationale ?? "Create assets and run scans to calculate a deterministic quantum-risk score."}</p></div></div></CardContent></Card><div className="grid gap-4 sm:grid-cols-2"><Metric label="Assets" value={assets.length} icon={Layers3} /><Metric label="Critical Findings" value={critical} icon={AlertTriangle} tone="critical" /><Metric label="High Findings" value={high} icon={Activity} tone="high" /><Metric label="HNDL-Exposed Assets" value={hndl} icon={LockKeyhole} tone="high" /></div></div><Card><CardHeader><CardTitle>Risk Breakdown</CardTitle></CardHeader><CardContent><div className="grid gap-4 lg:grid-cols-5"><Dimension label="Internet Exposure" value={dims.internet_exposure_score} /><Dimension label="Crypto Weakness" value={dims.crypto_weakness_score} /><Dimension label="Confidentiality Horizon" value={dims.confidentiality_horizon_score} /><Dimension label="Business Criticality" value={dims.business_criticality_score} /><Dimension label="Crypto Agility" value={dims.crypto_agility_score} /></div><p className="mt-5 text-sm text-muted-foreground">Latest scan: {latest ? `${latest.scanner} scan, ${latest.scan_status}` : "No scan yet"}. Findings are evidence-backed; no scanner evidence is invented by the UI.</p></CardContent></Card><div className="grid gap-4 lg:grid-cols-2"><Card><CardHeader><CardTitle>Highest Risk Assets</CardTitle></CardHeader><CardContent className="space-y-3">{Object.values(risks).sort((a, b) => b.total_score - a.total_score).slice(0, 4).map((risk) => <AssetRiskRow key={risk.asset_id} asset={assets.find((item) => item.id === risk.asset_id)} risk={risk} />)}{Object.keys(risks).length === 0 && <Empty text="No risk scores yet." />}</CardContent></Card><Card><CardHeader><CardTitle>Recent Evidence</CardTitle></CardHeader><CardContent className="space-y-3">{findings.slice(0, 4).map((finding) => <FindingSnippet key={finding.id} finding={finding} asset={assets.find((item) => item.id === finding.asset_id)} />)}{findings.length === 0 && <Empty text="Run scans to populate scanner-backed findings." />}</CardContent></Card></div></div>;
-}
-
-function AssetsView(props: { assets: Asset[]; selected: Asset | null; risk?: RiskScore; scan?: ScanResult; findings: Finding[]; orgForm: OrganizationPayload; assetForm: AssetPayload; setOrgForm: (value: OrganizationPayload) => void; setAssetForm: (value: AssetPayload) => void; createOrg: (event: FormEvent<HTMLFormElement>) => void; createAsset: (event: FormEvent<HTMLFormElement>) => void; selectAsset: (id: number) => void; runScan: (id: number, scanner?: "demo" | "openssl") => void; busy: boolean; scanStage: ScanStage }) {
-  return <div className="grid gap-4 xl:grid-cols-[0.8fr_1.2fr]"><div className="space-y-4"><Card><CardHeader><CardTitle>Create Organization</CardTitle></CardHeader><CardContent><OrgForm {...props} /></CardContent></Card><Card><CardHeader><CardTitle>Add Asset</CardTitle></CardHeader><CardContent><AssetFormView {...props} /></CardContent></Card><Card><CardHeader><CardTitle>Assets</CardTitle></CardHeader><CardContent className="space-y-2">{props.assets.map((item) => <button key={item.id} type="button" onClick={() => props.selectAsset(item.id)} className={`w-full rounded-md border px-3 py-3 text-left text-sm transition-colors ${props.selected?.id === item.id ? "border-cyan-300 bg-cyan-400/10" : "border-border bg-card hover:bg-muted"}`}><span className="block font-medium">{item.asset_name}</span><span className="text-xs text-muted-foreground">{item.hostname}</span></button>)}{props.assets.length === 0 && <Empty text="No assets yet. Create an asset to begin scanning." />}</CardContent></Card></div>{props.selected ? <AssetDetail asset={props.selected} risk={props.risk} scan={props.scan} findings={props.findings} runScan={props.runScan} busy={props.busy} scanStage={props.scanStage} /> : <EmptyWorkspace onStart={() => undefined} />}</div>;
-}
-
-function AssetDetail({ asset, risk, scan, findings, runScan, busy, scanStage }: { asset: Asset; risk?: RiskScore; scan?: ScanResult; findings: Finding[]; runScan: (id: number, scanner?: "demo" | "openssl") => void; busy: boolean; scanStage: ScanStage }) {
-  const normalized = scan?.normalized_output ?? null;
-  return <div className="space-y-4"><Card><CardHeader><CardTitle>{asset.asset_name}</CardTitle></CardHeader><CardContent><div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4"><Info label="Hostname" value={asset.hostname} /><Info label="URL" value={asset.url} /><Info label="Asset Type" value={asset.asset_type} /><Info label="Data Sensitivity" value={asset.data_sensitivity} /><Info label="Confidentiality Horizon" value={asset.confidentiality_horizon} /><Info label="Business Criticality" value={asset.business_criticality} /><Info label="Internet Exposure" value={asset.internet_exposure} /><Info label="Crypto Agility" value={asset.crypto_agility_readiness} /></div></CardContent></Card><Card><CardHeader><CardTitle>Scan UI</CardTitle></CardHeader><CardContent><div className="flex flex-wrap gap-3"><Button type="button" onClick={() => runScan(asset.id, "openssl")} disabled={busy}><Play className="h-4 w-4" aria-hidden="true" />Run Live OpenSSL Scan</Button><Button type="button" variant="secondary" onClick={() => runScan(asset.id, "demo")} disabled={busy}>Run Demo Scan</Button></div>{scanStage !== "idle" && <ScanProgress stage={scanStage} />}{scan?.scan_status === "failed" && <p className="mt-4 rounded-md border border-red-400/40 bg-red-950/30 p-3 text-sm text-red-100">{scan.error_message}</p>}</CardContent></Card><div className="grid gap-4 xl:grid-cols-2"><Card><CardHeader><CardTitle>TLS Posture</CardTitle></CardHeader><CardContent className="space-y-3"><TlsPosture normalized={normalized} /></CardContent></Card><Card><CardHeader><CardTitle>Quantum Risk</CardTitle></CardHeader><CardContent>{risk ? <RiskDimensions risk={risk} /> : <Empty text="Risk appears after asset metadata is available." />}</CardContent></Card></div><Card><CardHeader><CardTitle>Evidence And Recommendations</CardTitle></CardHeader><CardContent className="space-y-3">{findings.map((finding) => <FindingSnippet key={finding.id} finding={finding} asset={asset} />)}{findings.length === 0 && <Empty text="No evidence-backed findings for this asset yet." />}</CardContent></Card></div>;
-}
-
-function FindingsView({ findings, allFindings, assets, filters, setters }: { findings: Finding[]; allFindings: Finding[]; assets: Asset[]; filters: { severity: string; category: string; assetFilter: string; quantum: string }; setters: { setSeverity: (value: string) => void; setCategory: (value: string) => void; setAssetFilter: (value: string) => void; setQuantum: (value: string) => void } }) {
-  return <Card><CardHeader><CardTitle>Findings</CardTitle></CardHeader><CardContent><div className="mb-4 grid gap-3 md:grid-cols-4"><FilterSelect label="Severity" value={filters.severity} options={unique(allFindings.map((item) => item.severity))} onChange={setters.setSeverity} /><FilterSelect label="Category" value={filters.category} options={unique(allFindings.map((item) => item.category))} onChange={setters.setCategory} /><FilterSelect label="Asset" value={filters.assetFilter} options={assets.map((item) => item.asset_name)} onChange={setters.setAssetFilter} /><FilterSelect label="Quantum Relevance" value={filters.quantum} options={unique(allFindings.map((item) => item.quantum_relevance))} onChange={setters.setQuantum} /></div><div className="overflow-x-auto"><table className="w-full min-w-[1100px] border-collapse text-left text-sm"><thead className="text-muted-foreground"><tr className="border-b border-border"><th className="py-3 pr-4">Asset</th><th className="py-3 pr-4">Finding</th><th className="py-3 pr-4">Category</th><th className="py-3 pr-4">Severity</th><th className="py-3 pr-4">Quantum Relevance</th><th className="py-3 pr-4">Evidence</th><th className="py-3 pr-4">Recommendation</th></tr></thead><tbody>{findings.map((finding) => <FindingRow key={finding.id} finding={finding} asset={assets.find((item) => item.id === finding.asset_id)} />)}</tbody></table>{findings.length === 0 && <Empty text="No findings match the current filters." />}</div></CardContent></Card>;
-}
-
-function RiskView({ orgRisk, risks, assets }: { orgRisk: OrganizationRisk | null; risks: Record<number, RiskScore>; assets: Asset[] }) {
-  return <div className="space-y-4"><Card><CardHeader><CardTitle>Quantum Risk</CardTitle></CardHeader><CardContent><div className="grid gap-6 lg:grid-cols-[260px_1fr]"><ScoreRing score={Math.round(orgRisk?.total_score ?? 0)} label={orgRisk?.risk_label ?? "Low"} /><div><p className="text-sm leading-6 text-muted-foreground">{orgRisk?.rationale ?? "No organization score yet."}</p><div className="mt-5 grid gap-3 md:grid-cols-2">{Object.values(risks).map((risk) => <AssetRiskRow key={risk.asset_id} asset={assets.find((item) => item.id === risk.asset_id)} risk={risk} />)}</div></div></div></CardContent></Card></div>;
-}
-
-function OrgForm({ orgForm, setOrgForm, createOrg, busy }: { orgForm: OrganizationPayload; setOrgForm: (value: OrganizationPayload) => void; createOrg: (event: FormEvent<HTMLFormElement>) => void; busy: boolean }) {
-  return <form className="space-y-4" onSubmit={createOrg}><Field label="Organization name"><input className={inputClass} value={orgForm.name} onChange={(event) => setOrgForm({ ...orgForm, name: event.target.value })} required /></Field><Field label="Organization type"><select className={inputClass} value={orgForm.organization_type} onChange={(event) => setOrgForm({ ...orgForm, organization_type: event.target.value })}>{orgTypes.map((item) => <option key={item}>{item}</option>)}</select></Field><Field label="Industry"><input className={inputClass} value={orgForm.industry} onChange={(event) => setOrgForm({ ...orgForm, industry: event.target.value })} required /></Field><Button type="submit" disabled={busy} className="w-full"><Building2 className="h-4 w-4" aria-hidden="true" />Create organization</Button></form>;
-}
-
-function AssetFormView({ assetForm, setAssetForm, createAsset, busy }: { assetForm: AssetPayload; setAssetForm: (value: AssetPayload) => void; createAsset: (event: FormEvent<HTMLFormElement>) => void; busy: boolean }) {
-  return <form className="grid gap-4 md:grid-cols-2" onSubmit={createAsset}><Field label="Asset name"><input className={inputClass} value={assetForm.asset_name} onChange={(event) => setAssetForm({ ...assetForm, asset_name: event.target.value })} required /></Field><Field label="Hostname"><input className={inputClass} value={assetForm.hostname} onChange={(event) => setAssetForm({ ...assetForm, hostname: event.target.value })} required /></Field><Field label="URL"><input type="url" className={inputClass} value={assetForm.url} onChange={(event) => setAssetForm({ ...assetForm, url: event.target.value })} required /></Field><SelectField label="Asset type" value={assetForm.asset_type} options={assetTypes} onChange={(value) => setAssetForm({ ...assetForm, asset_type: value })} /><SelectField label="Data sensitivity" value={assetForm.data_sensitivity} options={sensitivities} onChange={(value) => setAssetForm({ ...assetForm, data_sensitivity: value })} /><SelectField label="Confidentiality horizon" value={assetForm.confidentiality_horizon} options={horizons} onChange={(value) => setAssetForm({ ...assetForm, confidentiality_horizon: value })} /><SelectField label="Business criticality" value={assetForm.business_criticality} options={criticalities} onChange={(value) => setAssetForm({ ...assetForm, business_criticality: value })} /><SelectField label="Internet exposure" value={assetForm.internet_exposure} options={exposures} onChange={(value) => setAssetForm({ ...assetForm, internet_exposure: value })} /><SelectField label="Crypto agility" value={assetForm.crypto_agility_readiness} options={agilities} onChange={(value) => setAssetForm({ ...assetForm, crypto_agility_readiness: value })} /><div className="md:col-span-2"><Button type="submit" disabled={busy} className="w-full"><Plus className="h-4 w-4" aria-hidden="true" />Add asset</Button></div></form>;
-}
-
-
-
-function ReportsView({ reports, generateReport, busy, cbomUrl }: { reports: Report[]; generateReport: () => void; busy: boolean; cbomUrl: string | null }) {
-  return <div className="space-y-4"><Card><CardHeader><CardTitle>Reports</CardTitle></CardHeader><CardContent><div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between"><div><p className="text-sm leading-6 text-muted-foreground">Generate a board-ready PDF from structured scanner evidence, deterministic risk scoring, HNDL analysis, governance mappings, and roadmap items. Optional AI is limited to narrative wording and cannot create findings, evidence, or scores.</p></div><Button type="button" onClick={generateReport} disabled={busy}><FileText className="h-4 w-4" aria-hidden="true" />Generate Report</Button></div></CardContent></Card><Card><CardHeader><CardTitle>Cryptography Bill of Materials (CBOM)</CardTitle></CardHeader><CardContent><div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between"><p className="text-sm leading-6 text-muted-foreground">Export every observed protocol, key exchange, certificate and algorithm as a CycloneDX 1.6 CBOM, with NIST quantum security levels, post-quantum key-exchange status and Mosca migration deadlines per asset. This is the cryptographic inventory that RBI&apos;s Q-SAFE committee asks financial institutions to build.</p>{cbomUrl && <a href={cbomUrl} download className="inline-flex shrink-0 items-center gap-2 rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-muted"><Layers3 className="h-4 w-4" aria-hidden="true" />Download CBOM</a>}</div></CardContent></Card><Card><CardHeader><CardTitle>Previous Reports</CardTitle></CardHeader><CardContent className="space-y-3">{reports.map((report) => <ReportRow key={report.id} report={report} />)}{reports.length === 0 && <Empty text="No reports generated yet." />}</CardContent></Card></div>;
-}
-
-function ReportRow({ report }: { report: Report }) {
-  return <div className="rounded-md border border-border bg-[#091727] p-4 text-sm"><div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between"><div><p className="font-medium">{report.title}</p><p className="mt-1 text-xs text-muted-foreground">{new Date(report.created_at).toLocaleString()} ? {report.status} ? Narrative: {report.narrative_generator}</p><p className="mt-3 max-w-4xl leading-6 text-muted-foreground">{report.summary}</p></div><Button type="button" variant="secondary" onClick={() => window.open(`${apiBaseUrl}${report.download_url}`, "_blank", "noopener,noreferrer")}>Download Report</Button></div></div>;
-}
-
-function RoadmapView({ items, allItems, assets, filters, setters }: { items: RoadmapItem[]; allItems: RoadmapItem[]; assets: Asset[]; filters: { asset: string; priority: string }; setters: { setAsset: (value: string) => void; setPriority: (value: string) => void } }) {
-  const timeframes = ["Immediate", "Short Term", "Medium Term", "Long Term"];
-  return <div className="space-y-4"><Card><CardHeader><CardTitle>Migration Roadmap</CardTitle></CardHeader><CardContent><div className="mb-4 grid gap-3 md:grid-cols-2"><FilterSelect label="Asset" value={filters.asset} options={assets.map((item) => item.asset_name)} onChange={setters.setAsset} /><FilterSelect label="Priority" value={filters.priority} options={unique(allItems.map((item) => item.priority))} onChange={setters.setPriority} /></div><div className="grid gap-4 xl:grid-cols-4">{timeframes.map((timeframe, index) => <div key={timeframe} className="relative rounded-md border border-border bg-[#07111f] p-4"><div className="mb-4 flex items-center justify-between"><h3 className="text-lg font-semibold tracking-normal">{timeframe}</h3>{index < timeframes.length - 1 && <span className="hidden text-cyan-200 xl:inline">?</span>}</div><div className="space-y-3">{items.filter((item) => item.timeframe === timeframe).map((item) => <RoadmapCard key={item.id} item={item} />)}{items.filter((item) => item.timeframe === timeframe).length === 0 && <Empty text="No roadmap items for this stage." />}</div></div>)}</div></CardContent></Card></div>;
-}
-
-function RoadmapCard({ item }: { item: RoadmapItem }) {
-  return <div className="rounded-md border border-border bg-[#091727] p-3 text-sm"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-medium">{item.title}</p><p className="mt-1 text-xs text-muted-foreground">{item.asset}</p></div><Badge label={item.priority} /></div><p className="mt-3 leading-6 text-muted-foreground">{item.description}</p><div className="mt-3 grid gap-2 text-xs text-muted-foreground"><p><span className="text-foreground">Rationale:</span> {item.rationale}</p><p><span className="text-foreground">Impact:</span> {item.impact} ? <span className="text-foreground">Effort:</span> {item.effort} ? <span className="text-foreground">Status:</span> {item.status}</p></div></div>;
-}
-
-function GovernanceView({ governance }: { governance: OrganizationGovernance | null }) {
-  const mappings = governance?.mappings ?? [];
-  return <div className="space-y-4"><Card><CardHeader><CardTitle>Governance Alignment</CardTitle></CardHeader><CardContent><p className="rounded-md border border-amber-300/30 bg-amber-300/10 p-3 text-sm leading-6 text-amber-50">{governance?.disclaimer ?? "Q-Ready provides an assessment and governance-alignment aid. It does not constitute legal advice, regulatory certification, or a compliance determination."}</p><div className="mt-4 grid gap-4 lg:grid-cols-2">{mappings.map((mapping) => <GovernanceCard key={mapping.id} mapping={mapping} />)}{mappings.length === 0 && <Empty text="Run scans and calculate risk to populate governance-alignment aids." />}</div></CardContent></Card></div>;
-}
-
-function GovernanceCard({ mapping }: { mapping: OrganizationGovernance["mappings"][number] }) {
-  return <div className="rounded-md border border-border bg-[#091727] p-4 text-sm"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-medium capitalize">{mapping.governance_area}</p><p className="mt-1 text-xs text-muted-foreground">{mapping.asset}</p></div><Badge label={mapping.mapping_type} /></div><p className="mt-3 leading-6 text-muted-foreground">{mapping.rationale}</p><p className="mt-2 leading-6 text-muted-foreground">Evidence: {mapping.evidence || "Structured asset and risk metadata."}</p><div className="mt-3 grid gap-2 text-xs text-muted-foreground"><p>{mapping.rbi_aligned_area}</p><p>{mapping.sebi_aligned_area}</p><p>{mapping.ifsca_aligned_area}</p></div></div>;
-}
-
-function Landing({ onStart, onDemo, disabled }: { onStart: () => void; onDemo: () => void; disabled: boolean }) { return <section className="mb-6 overflow-hidden rounded-md border border-border bg-[#07111f]"><div className="grid gap-6 p-6 lg:grid-cols-[1.2fr_0.8fr] lg:p-8"><div><div className="mb-4 inline-flex items-center gap-2 rounded-md border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-xs text-cyan-100"><Zap className="h-3.5 w-3.5" aria-hidden="true" />Scanner-backed quantum readiness</div><h2 className="max-w-3xl text-4xl font-semibold leading-tight tracking-normal md:text-5xl">Know What Your Encryption Becomes in a Post-Quantum World.</h2><p className="mt-4 max-w-3xl text-base leading-7 text-muted-foreground">Q-Ready scans your public cryptographic footprint, identifies future quantum exposure, and turns technical findings into a prioritized migration roadmap.</p><div className="mt-6 flex flex-wrap gap-3"><Button type="button" onClick={onStart}>Start Assessment</Button><Button type="button" variant="secondary" onClick={onDemo} disabled={disabled}>Explore Demo</Button></div></div><div className="grid gap-3 text-sm">{[["Discover", "Inventory public websites, APIs, certificates, TLS posture, and exposed classical cryptography."], ["Quantify", "Convert evidence into deterministic risk scores and HNDL exposure indicators."], ["Prepare", "Use structured findings as the input for migration planning and governance alignment."]].map(([title, body]) => <div key={title} className="rounded-md border border-border bg-card p-4"><p className="font-semibold text-cyan-100">{title}</p><p className="mt-2 leading-6 text-muted-foreground">{body}</p></div>)}<div className="rounded-md border border-amber-300/30 bg-amber-300/10 p-4 text-amber-50"><p className="font-semibold">HNDL in plain English</p><p className="mt-2 leading-6 text-amber-100/80">Encrypted traffic collected today may matter later when sensitive data needs long-term confidentiality and relies on quantum-sensitive public-key cryptography.</p></div></div></div></section>; }
-function Brand() { return <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-md border border-cyan-400/30 bg-cyan-400/10"><ShieldCheck className="h-5 w-5 text-cyan-300" aria-hidden="true" /></div><div><p className="text-lg font-semibold tracking-normal">Q-Ready</p><p className="text-xs text-muted-foreground">Quantum readiness audit</p></div></div>; }
-function TlsPosture({ normalized }: { normalized: NormalizedOutput | null }) { const cert = normalized?.certificate; return <><Info label="TLS Versions" value={normalized?.observed_tls_versions?.join(", ") ?? "Not observed"} /><Info label="Negotiated TLS" value={normalized?.negotiated_tls_version ?? "Not observed"} /><Info label="Cipher" value={normalized?.cipher_suite ?? "Not observed"} /><Info label="Forward Secrecy" value={normalized?.forward_secrecy === undefined || normalized?.forward_secrecy === null ? "Not observed" : normalized.forward_secrecy ? "Observed" : "Not observed"} /><Info label="Certificate" value={cert?.subject ?? "Not observed"} /><Info label="Issuer" value={cert?.issuer ?? "Not observed"} /><Info label="Public Key" value={cert?.public_key_algorithm ? `${cert.public_key_algorithm} ${cert.public_key_size ?? ""}` : "Not observed"} /><Info label="Signature Algorithm" value={cert?.signature_algorithm ?? "Not observed"} /></>; }
-function RiskDimensions({ risk }: { risk: RiskScore }) { return <div className="space-y-4"><Dimension label="Internet Exposure" value={risk.internet_exposure_score} /><Dimension label="Crypto Weakness" value={risk.crypto_weakness_score} /><Dimension label="Confidentiality Horizon" value={risk.confidentiality_horizon_score} /><Dimension label="Business Criticality" value={risk.business_criticality_score} /><Dimension label="Crypto Agility" value={risk.crypto_agility_score} /><div className="rounded-md border border-border bg-[#091727] p-3 text-sm"><p className="font-medium text-cyan-100">Crypto Classification</p><p className="mt-2 leading-6 text-muted-foreground">{risk.crypto_classification.summary}</p><p className="mt-2 text-xs text-muted-foreground">Modern classical: {risk.crypto_classification.modern_classical.join(", ") || "Not observed"}</p><p className="mt-1 text-xs text-muted-foreground">Legacy/deprecated: {risk.crypto_classification.legacy_deprecated.join(", ") || "None observed"}</p><p className="mt-1 text-xs text-muted-foreground">Quantum-sensitive public key: {risk.crypto_classification.quantum_sensitive_public_key.join(", ") || "Not observed"}</p><p className="mt-1 text-xs text-muted-foreground">Post-quantum key exchange: {risk.crypto_classification.post_quantum_key_exchange?.join(", ") || "Not observed"} ({({ pq_hybrid_default: "PQ hybrid by default", pq_supported_not_preferred: "PQ supported, not preferred", classical_only: "classical only", unknown: "unknown" } as Record<string, string>)[risk.crypto_classification.pq_key_exchange_status ?? "unknown"] ?? "unknown"})</p>{risk.mosca && <p className="mt-1 text-xs text-muted-foreground">Migration deadline (Mosca): <span className="font-semibold text-foreground">{risk.mosca.status}</span> · start by {risk.mosca.start_by_year}, complete by {risk.mosca.complete_by_year} ({risk.mosca.applies_to})</p>}<p className="mt-2 text-xs text-muted-foreground">Evidence: {risk.crypto_classification.evidence.slice(0, 5).join(" | ") || "No scanner evidence yet"}</p></div><div className="rounded-md border border-border bg-[#091727] p-3 text-sm"><p className="font-medium text-cyan-100">HNDL: {risk.hndl.level} ({Math.round(risk.hndl.score)})</p><p className="mt-2 leading-6 text-muted-foreground">{risk.hndl.rationale}</p><ul className="mt-2 space-y-1 text-xs text-muted-foreground">{risk.hndl.contributing_evidence.map((item) => <li key={item}>{item}</li>)}</ul><p className="mt-2 text-xs text-muted-foreground">Recommended action: {risk.hndl.recommended_action}</p></div></div>; }
-const inputClass = "w-full rounded-md border border-border bg-[#091727] px-3 py-2 text-sm outline-none focus:border-cyan-300";
-function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="block space-y-2 text-sm"><span className="text-muted-foreground">{label}</span>{children}</label>; }
-function SelectField({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (value: string) => void }) { return <Field label={label}><select className={inputClass} value={value} onChange={(event) => onChange(event.target.value)}>{options.map((item) => <option key={item}>{item}</option>)}</select></Field>; }
-function FilterSelect({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (value: string) => void }) { return <Field label={label}><select className={inputClass} value={value} onChange={(event) => onChange(event.target.value)}><option>All</option>{options.map((item) => <option key={item}>{item}</option>)}</select></Field>; }
-function Metric({ label, value, icon: Icon, tone }: { label: string; value: number | string; icon: typeof Activity; tone?: "critical" | "high" }) { return <Card><CardContent className="flex items-center justify-between p-5"><div><p className="text-sm text-muted-foreground">{label}</p><p className={`mt-2 text-3xl font-semibold tracking-normal ${tone === "critical" ? "text-red-200" : tone === "high" ? "text-amber-200" : ""}`}>{value}</p></div><Icon className="h-5 w-5 text-cyan-300" aria-hidden="true" /></CardContent></Card>; }
-function ScoreRing({ score, label }: { score: number; label: string }) { const color = label === "Critical" ? "#fca5a5" : label === "High" ? "#fde68a" : label === "Moderate" ? "#67e8f9" : "#86efac"; return <div className="relative flex h-52 w-52 shrink-0 items-center justify-center rounded-full" style={{ background: `conic-gradient(${color} ${Math.min(score, 100)}%, rgba(148,163,184,0.16) 0)` }}><div className="flex h-40 w-40 flex-col items-center justify-center rounded-full bg-[#07111f]"><span className="text-5xl font-semibold tracking-normal">{score}</span><span className="mt-1 text-sm font-semibold uppercase" style={{ color }}>{label}</span><span className="text-xs text-muted-foreground">Quantum Risk</span></div></div>; }
-function Dimension({ label, value }: { label: string; value: number }) { return <div><div className="mb-2 flex items-center justify-between text-sm"><span className="text-muted-foreground">{label}</span><span className="font-medium">{Math.round(value)}</span></div><div className="h-2 rounded-full bg-muted"><div className="h-2 rounded-full bg-cyan-300" style={{ width: `${Math.min(Math.max(value, 0), 100)}%` }} /></div></div>; }
-function Info({ label, value }: { label: string; value?: string | number | null }) { return <div className="rounded-md border border-border bg-[#091727] p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 break-words text-sm font-medium">{value || "Not available"}</p></div>; }
-function FindingSnippet({ finding, asset }: { finding: Finding; asset?: Asset }) { return <div className="rounded-md border border-border bg-[#091727] p-3 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{finding.title}</p><Badge label={finding.severity} /></div><p className="mt-1 text-xs text-muted-foreground">{asset?.asset_name ?? "Unknown asset"} - {finding.category} - {finding.quantum_relevance}</p><p className="mt-2 leading-6 text-muted-foreground">Evidence: {finding.evidence}</p><p className="mt-1 leading-6 text-muted-foreground">Recommendation: {finding.recommendation}</p></div>; }
-function FindingRow({ finding, asset }: { finding: Finding; asset?: Asset }) { return <tr className="border-b border-border/70 align-top"><td className="py-3 pr-4"><p className="font-medium">{asset?.asset_name ?? "Unknown"}</p><p className="text-xs text-muted-foreground">{asset?.hostname}</p></td><td className="py-3 pr-4">{finding.title}</td><td className="py-3 pr-4">{finding.category}</td><td className="py-3 pr-4"><Badge label={finding.severity} /></td><td className="py-3 pr-4">{finding.quantum_relevance}</td><td className="py-3 pr-4 text-muted-foreground">{finding.evidence}</td><td className="py-3 pr-4 text-muted-foreground">{finding.recommendation}</td></tr>; }
-function AssetRiskRow({ asset, risk }: { asset?: Asset; risk: RiskScore }) { return <div className="rounded-md border border-border bg-[#091727] p-3 text-sm"><div className="flex items-center justify-between gap-3"><div><p className="font-medium">{asset?.asset_name ?? `Asset ${risk.asset_id}`}</p><p className="text-xs text-muted-foreground">HNDL {risk.hndl.level}{risk.crypto_classification.post_quantum_key_exchange?.length ? " · PQ key exchange" : ""}</p>{risk.mosca && <p className="text-xs text-muted-foreground">Mosca: {risk.mosca.status} · start by {risk.mosca.start_by_year}</p>}</div><Badge label={`${Math.round(risk.total_score)} ${risk.risk_label}`} /></div></div>; }
-function Badge({ label }: { label: string }) { const tone = label.includes("Critical") ? "border-red-300/40 bg-red-400/10 text-red-100" : label.includes("High") ? "border-amber-300/40 bg-amber-400/10 text-amber-100" : label.includes("Moderate") || label.includes("Medium") ? "border-cyan-300/40 bg-cyan-400/10 text-cyan-100" : "border-emerald-300/40 bg-emerald-400/10 text-emerald-100"; return <span className={`inline-flex rounded-md border px-2 py-1 text-xs ${tone}`}>{label}</span>; }
-function ScanProgress({ stage }: { stage: ScanStage }) { return <div className="mt-4 grid gap-2 md:grid-cols-3">{stages.map((item, index) => { const active = stages.findIndex((candidate) => candidate.id === stage); const done = index <= active; return <div key={item.id} className={`flex items-center gap-2 rounded-md border px-3 py-2 text-sm ${done ? "border-cyan-300/40 bg-cyan-400/10 text-cyan-100" : "border-border bg-card text-muted-foreground"}`}><CheckCircle2 className="h-4 w-4" aria-hidden="true" />{item.label}</div>; })}</div>; }
-function Placeholder({ icon: Icon, title, body }: { icon: typeof Map; title: string; body: string }) { return <Card><CardContent className="flex min-h-80 flex-col items-center justify-center p-8 text-center"><Icon className="h-8 w-8 text-cyan-300" aria-hidden="true" /><h2 className="mt-4 text-2xl font-semibold tracking-normal">{title}</h2><p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">{body}</p></CardContent></Card>; }
-function EmptyWorkspace({ onStart }: { onStart: () => void }) { return <Card><CardContent className="flex min-h-56 flex-col items-center justify-center p-8 text-center"><ShieldCheck className="h-8 w-8 text-cyan-300" aria-hidden="true" /><h2 className="mt-4 text-xl font-semibold tracking-normal">Start an assessment</h2><p className="mt-2 max-w-xl text-sm text-muted-foreground">Create an organization and add public assets to begin scanner-backed quantum readiness analysis.</p><Button type="button" className="mt-5" onClick={onStart}>Start Assessment</Button></CardContent></Card>; }
-function Loading() { return <Card><CardContent className="flex min-h-40 items-center gap-3 p-6 text-sm text-muted-foreground"><RefreshCw className="h-4 w-4 animate-spin text-cyan-300" aria-hidden="true" />Loading backend intelligence...</CardContent></Card>; }
-function Empty({ text }: { text: string }) { return <p className="py-4 text-sm text-muted-foreground">{text}</p>; }
-function Status({ message, error }: { message: string; error: string }) { return <div className={`mb-4 rounded-md border px-4 py-3 text-sm ${error ? "border-red-400/40 bg-red-950/30 text-red-100" : "border-cyan-400/30 bg-cyan-400/10 text-cyan-100"}`}>{error || message}</div>; }
-function unique(values: string[]) { return Array.from(new Set(values.filter(Boolean))).sort(); }
-const zeroDimensions = { internet_exposure_score: 0, crypto_weakness_score: 0, confidentiality_horizon_score: 0, business_criticality_score: 0, crypto_agility_score: 0 };
-function averageDimensions(scores: RiskScore[]) { const total = scores.length || 1; return { internet_exposure_score: sum(scores, "internet_exposure_score") / total, crypto_weakness_score: sum(scores, "crypto_weakness_score") / total, confidentiality_horizon_score: sum(scores, "confidentiality_horizon_score") / total, business_criticality_score: sum(scores, "business_criticality_score") / total, crypto_agility_score: sum(scores, "crypto_agility_score") / total }; }
-function sum(scores: RiskScore[], key: keyof typeof zeroDimensions) { return scores.reduce((total, score) => total + score[key], 0); }

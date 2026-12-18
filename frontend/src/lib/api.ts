@@ -204,7 +204,14 @@ export type VendorPortfolio = {
 
 export type PqcBenchmark = {
   iterations: number;
-  rows: { operation: string; classical_ms: number; hybrid_ms: number; overhead_ms: number; classical_bytes: number; hybrid_bytes: number }[];
+  rows: {
+    operation: string;
+    classical_ms: number;
+    hybrid_ms: number;
+    overhead_ms: number;
+    classical_bytes: number;
+    hybrid_bytes: number;
+  }[];
   per_payment_classical_ms: number;
   per_payment_hybrid_ms: number;
   hybrid_payments_per_second_per_core: number | null;
@@ -219,8 +226,6 @@ export type OrganizationRisk = {
   asset_count: number;
   asset_scores: RiskScore[];
 };
-
-
 
 export type Report = {
   id: number;
@@ -310,27 +315,42 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 
 export const api = {
   listOrganizations: () => request<Organization[]>("/api/organizations"),
-  createOrganization: (payload: OrganizationPayload) => request<Organization>("/api/organizations", { method: "POST", body: JSON.stringify(payload) }),
+  createOrganization: (payload: OrganizationPayload) =>
+    request<Organization>("/api/organizations", { method: "POST", body: JSON.stringify(payload) }),
   listAssets: (organizationId: number) => request<Asset[]>(`/api/organizations/${organizationId}/assets`),
-  createAsset: (organizationId: number, payload: AssetPayload) => request<Asset>(`/api/organizations/${organizationId}/assets`, { method: "POST", body: JSON.stringify(payload) }),
+  createAsset: (organizationId: number, payload: AssetPayload) =>
+    request<Asset>(`/api/organizations/${organizationId}/assets`, { method: "POST", body: JSON.stringify(payload) }),
   getAssetFindings: (assetId: number) => request<Finding[]>(`/api/assets/${assetId}/findings`),
-  getOrganizationFindings: (organizationId: number) => request<Finding[]>(`/api/organizations/${organizationId}/findings`),
+  getOrganizationFindings: (organizationId: number) =>
+    request<Finding[]>(`/api/organizations/${organizationId}/findings`),
   getAssetRisk: (assetId: number) => request<RiskScore>(`/api/assets/${assetId}/risk`),
-  getOrganizationRisk: (organizationId: number) => request<OrganizationRisk>(`/api/organizations/${organizationId}/risk`),
-  getOrganizationRoadmap: (organizationId: number) => request<OrganizationRoadmap>(`/api/organizations/${organizationId}/roadmap`),
-  getOrganizationGovernance: (organizationId: number) => request<OrganizationGovernance>(`/api/organizations/${organizationId}/governance`),
-  listOrganizationReports: (organizationId: number) => request<Report[]>(`/api/organizations/${organizationId}/reports`),
-  generateOrganizationReport: (organizationId: number) => request<Report>(`/api/organizations/${organizationId}/reports`, { method: "POST" }),
+  getOrganizationRisk: (organizationId: number) =>
+    request<OrganizationRisk>(`/api/organizations/${organizationId}/risk`),
+  getOrganizationRoadmap: (organizationId: number) =>
+    request<OrganizationRoadmap>(`/api/organizations/${organizationId}/roadmap`),
+  getOrganizationGovernance: (organizationId: number) =>
+    request<OrganizationGovernance>(`/api/organizations/${organizationId}/governance`),
+  listOrganizationReports: (organizationId: number) =>
+    request<Report[]>(`/api/organizations/${organizationId}/reports`),
+  generateOrganizationReport: (organizationId: number) =>
+    request<Report>(`/api/organizations/${organizationId}/reports`, { method: "POST" }),
   getScanStatus: (assetId: number) => request<ScanResult>(`/api/assets/${assetId}/scan-status`),
-  runPaymentDemo: (amount: string, tamperAmount: string | null) => request<PaymentDemo>("/api/pqc/payment-demo", { method: "POST", body: JSON.stringify({ amount, tamper_amount: tamperAmount }) }),
+  runPaymentDemo: (amount: string, tamperAmount: string | null) =>
+    request<PaymentDemo>("/api/pqc/payment-demo", {
+      method: "POST",
+      body: JSON.stringify({ amount, tamper_amount: tamperAmount }),
+    }),
   runPqcBenchmark: (iterations = 200) => request<PqcBenchmark>(`/api/pqc/benchmark?iterations=${iterations}`),
   cbomUrl: (organizationId: number) => `${apiBaseUrl}/api/organizations/${organizationId}/cbom`,
   listVendors: (organizationId: number) => request<VendorPortfolio>(`/api/organizations/${organizationId}/vendors`),
-  createVendor: (organizationId: number, payload: VendorPayload) => request<Vendor>(`/api/organizations/${organizationId}/vendors`, { method: "POST", body: JSON.stringify(payload) }),
-  scanVendor: (vendorId: number, scanner: "demo" | "openssl") => request<Vendor>(`/api/vendors/${vendorId}/scan`, { method: "POST", body: JSON.stringify({ scanner }) }),
+  createVendor: (organizationId: number, payload: VendorPayload) =>
+    request<Vendor>(`/api/organizations/${organizationId}/vendors`, { method: "POST", body: JSON.stringify(payload) }),
+  scanVendor: (vendorId: number, scanner: "demo" | "openssl") =>
+    request<Vendor>(`/api/vendors/${vendorId}/scan`, { method: "POST", body: JSON.stringify({ scanner }) }),
   deleteVendor: async (vendorId: number) => {
     const response = await fetch(`${apiBaseUrl}/api/vendors/${vendorId}`, { method: "DELETE" });
     if (!response.ok) throw new Error(`Delete failed with status ${response.status}`);
   },
-  runScan: (assetId: number, scanner: "demo" | "openssl" = "demo") => request<ScanResult>(`/api/assets/${assetId}/scan`, { method: "POST", body: JSON.stringify({ scanner }) }),
+  runScan: (assetId: number, scanner: "demo" | "openssl" = "demo") =>
+    request<ScanResult>(`/api/assets/${assetId}/scan`, { method: "POST", body: JSON.stringify({ scanner }) }),
 };
