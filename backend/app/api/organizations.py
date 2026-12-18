@@ -6,7 +6,7 @@ from app.api.assets import findings_for_asset, latest_scan_for_asset, risk_respo
 from app.cbom import build_cbom
 from app.database import get_db
 from app.governance import GOVERNANCE_DISCLAIMER, map_governance
-from app.models import Asset, Finding, GovernanceMapping, Organization, RiskScore, RoadmapItem
+from app.models import Asset, Finding, GovernanceMapping, Organization, RiskScore, RoadmapItem, Vendor
 from app.roadmap import generate_roadmap_items
 from app.schemas.asset import AssetCreate, AssetRead
 from app.schemas.organization import OrganizationCreate, OrganizationRead
@@ -244,8 +244,12 @@ def get_organization_cbom(organization_id: int, db: Session = Depends(get_db)) -
         findings = findings_for_asset(db, asset.id)
         scan = latest_scan_for_asset(db, asset.id)
         entries.append((asset, scan, assess_asset_risk(asset, findings, scan)))
+    from app.api.vendors import asset_deadlines, vendor_response  # local import avoids a router import cycle
+
+    deadlines = asset_deadlines(db, organization_id)
+    vendors = [vendor_response(vendor, deadlines) for vendor in db.query(Vendor).filter(Vendor.organization_id == organization_id).all()]
     return JSONResponse(
-        build_cbom(organization, entries),
+        build_cbom(organization, entries, vendors),
         media_type="application/vnd.cyclonedx+json",
         headers={"Content-Disposition": f'attachment; filename="q-ready-cbom-org-{organization_id}.cdx.json"'},
     )

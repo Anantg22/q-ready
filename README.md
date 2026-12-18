@@ -25,6 +25,7 @@ with real ML-KEM and ML-DSA.
 | **Post-quantum TLS detection** | Every scan makes two handshakes: a default one, and one that offers only ML-KEM and hybrid groups. Each endpoint is labelled `pq_hybrid_default`, `pq_supported_not_preferred`, `classical_only` or `unknown`. Example: cloudflare.com and google.com negotiate `X25519MLKEM768`, while github.com is classical only. |
 | **HNDL risk** | Exposure is driven by the key exchange, not the certificate. Hybrid ML-KEM removes harvest-now-decrypt-later exposure even when the certificate is still ECDSA. |
 | **Mosca migration deadlines** | Each asset gets "start by" and "complete by" years from X (how long data must stay secret) + Y (migration time) > Z (the quantum threat year, configurable, default 2035), capped by the 2029 Q-SAFE target. Status is Overdue, Start now, Plan now or On track. |
+| **Third-party PQ readiness** | A vendor register for CDNs, payment gateways, core banking, HSMs and similar suppliers. Each vendor's endpoint scan (evidence) is compared with its answers (attestation), and contradictions are flagged. Its PQ target year is checked against the Mosca deadline of the assets that depend on it, so vendors are rated Blocking, At risk, On track or Ready, with concrete actions for each. |
 | **CBOM export** | A CycloneDX 1.6 cryptographic-asset BOM with protocols, key exchanges, certificates and algorithms. Each entry carries NIST quantum security levels, PQ status and the Mosca deadline. |
 | **Quantum-safe payment demo** | An ISO 20022-style payment signed with hybrid ECDSA P-256 + ML-DSA-65 and encrypted with hybrid X25519 + ML-KEM-768. The demo shows tamper detection, simulates a harvest-now-decrypt-later attacker, and benchmarks hybrid against classical. |
 | **Migration roadmap and governance** | Prioritised, evidence-linked actions, such as enabling `X25519MLKEM768` or planning ML-DSA certificates. Includes RBI/SEBI/IFSCA alignment aids and a board-ready PDF report. |
@@ -82,7 +83,9 @@ cd frontend && npm run typecheck
 | `POST /api/assets/{id}/scan` with `{"scanner": "openssl"}` | Live TLS and post-quantum scan (`"demo"` for deterministic profiles) |
 | `GET /api/organizations/{id}/risk` | Risk, HNDL and Mosca deadline per asset |
 | `GET /api/organizations/{id}/roadmap` | Prioritised migration actions |
-| `GET /api/organizations/{id}/cbom` | CycloneDX 1.6 CBOM download |
+| `GET /api/organizations/{id}/cbom` | CycloneDX 1.6 CBOM download (vendors included as services) |
+| `GET/POST /api/organizations/{id}/vendors` | Vendor register with PQ readiness assessments |
+| `POST /api/vendors/{id}/scan` | Scan a vendor endpoint to verify its key-exchange claims |
 | `POST /api/organizations/{id}/reports` | Board-ready PDF |
 | `POST /api/pqc/payment-demo` | Hybrid-signed, hybrid-encrypted payment, with tamper and HNDL tests |
 | `GET /api/pqc/benchmark` | Classical vs hybrid timings and sizes |
@@ -94,6 +97,7 @@ Interactive docs are at http://localhost:8000/docs.
 - **Evidence first.** Live scans never fall back to demo data. Every finding records the scanner output it came from.
 - **Deterministic scoring.** No LLM decides findings, scores or roadmap items. An optional LLM may only reword the
   report summary.
+- **Evidence over claims.** Vendor answers count as self-attested until a scan verifies them, and a scan overrides a contradicting claim.
 - **Honest limits.** Q-Ready sees the public endpoint only: TLS on websites and APIs. HSMs, card PKI, internal
   messaging and stored data need internal inventory, which the CBOM format is designed to absorb. The payment protocol
   is a reference demonstration, not a production protocol. Governance mappings are assessment aids, not compliance

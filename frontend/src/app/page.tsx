@@ -1,13 +1,14 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { Activity, AlertTriangle, Building2, CheckCircle2, ClipboardList, FileText, Gauge, Layers3, LayoutDashboard, LockKeyhole, Map, Play, Plus, RefreshCw, Settings, ShieldCheck, Zap } from "lucide-react";
+import { Activity, AlertTriangle, Building2, CheckCircle2, ClipboardList, FileText, Gauge, Layers3, LayoutDashboard, LockKeyhole, Map, Play, Plus, RefreshCw, Settings, ShieldCheck, Truck, Zap } from "lucide-react";
 import { api, apiBaseUrl, Asset, AssetPayload, Finding, NormalizedOutput, Organization, OrganizationGovernance, OrganizationPayload, OrganizationRisk, OrganizationRoadmap, Report, RiskScore, RoadmapItem, ScanResult } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PqcPaymentDemo } from "@/components/pqc-payment-demo";
+import { VendorReadiness } from "@/components/vendor-readiness";
 
-type View = "overview" | "assets" | "findings" | "risk" | "roadmap" | "governance" | "pqc" | "reports" | "settings";
+type View = "overview" | "assets" | "findings" | "risk" | "roadmap" | "governance" | "vendors" | "pqc" | "reports" | "settings";
 type ScanStage = "idle" | "validating" | "tls" | "certificate" | "classifying" | "exposure" | "risk";
 const orgTypes = ["Bank", "NBFC", "Fintech", "IFSC Entity", "Other Financial Institution"];
 const assetTypes = ["Website", "API", "Customer Portal", "Payment Gateway", "Partner API", "Other"];
@@ -17,7 +18,7 @@ const criticalities = ["Low", "Medium", "High", "Critical"];
 const exposures = ["Public", "Restricted", "Partner", "Internal"];
 const agilities = ["High", "Medium", "Low", "Unknown"];
 const nav: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "assets", label: "Assets", icon: LockKeyhole }, { id: "findings", label: "Findings", icon: Activity }, { id: "risk", label: "Quantum Risk", icon: Gauge }, { id: "roadmap", label: "Migration Roadmap", icon: Map }, { id: "governance", label: "Governance Alignment", icon: ClipboardList }, { id: "pqc", label: "Quantum-Safe Payments", icon: ShieldCheck }, { id: "reports", label: "Reports", icon: FileText }, { id: "settings", label: "Settings", icon: Settings },
+  { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "assets", label: "Assets", icon: LockKeyhole }, { id: "findings", label: "Findings", icon: Activity }, { id: "risk", label: "Quantum Risk", icon: Gauge }, { id: "roadmap", label: "Migration Roadmap", icon: Map }, { id: "governance", label: "Governance Alignment", icon: ClipboardList }, { id: "vendors", label: "Vendor Readiness", icon: Truck }, { id: "pqc", label: "Quantum-Safe Payments", icon: ShieldCheck }, { id: "reports", label: "Reports", icon: FileText }, { id: "settings", label: "Settings", icon: Settings },
 ];
 const stages: { id: ScanStage; label: string }[] = [
   { id: "validating", label: "Validating target" }, { id: "tls", label: "Collecting TLS information" }, { id: "certificate", label: "Analyzing certificate" }, { id: "classifying", label: "Classifying cryptography" }, { id: "exposure", label: "Evaluating quantum exposure" }, { id: "risk", label: "Calculating risk" },
@@ -108,6 +109,12 @@ export default function Home() {
         { hostname: "pq-gateway.demo.q-ready.local", url: "https://pq-gateway.demo.q-ready.local", asset_name: "Quantum-Safe Payments Gateway", asset_type: "Payment Gateway", data_sensitivity: "Highly Confidential", confidentiality_horizon: "5+ years", business_criticality: "Critical", internet_exposure: "Public", crypto_agility_readiness: "High", status: "Active" },
       ];
       const created = [] as Asset[]; for (const payload of demoAssets) created.push(await api.createAsset(demoOrg.id, payload)); for (const item of created) await api.runScan(item.id, "demo");
+      const [legacyApi, partnerApi, modernPortal, pqGateway] = created;
+      const vendorBase = { cbom_provided: false, crypto_agility_clause: false, contract_renewal_year: null, notes: null };
+      const edge = await api.createVendor(demoOrg.id, { ...vendorBase, name: "EdgeShield CDN", category: "CDN / WAF", service_endpoint: "pq-edge.demo.q-ready.local", data_access: "Customer personal data", criticality: "High", supported_asset_ids: [modernPortal.id, pqGateway.id], pq_roadmap: "Published", pq_target_year: 2026, hybrid_tls_support: "Yes", pq_signature_support: "Planned", cbom_provided: true, crypto_agility_clause: true });
+      const gateway = await api.createVendor(demoOrg.id, { ...vendorBase, name: "SwiftPay Gateway", category: "Payment gateway", service_endpoint: "partner-gw.demo.q-ready.local", data_access: "Payment data", criticality: "Critical", supported_asset_ids: [legacyApi.id, partnerApi.id], pq_roadmap: "Shared privately", pq_target_year: 2028, hybrid_tls_support: "Yes", pq_signature_support: "Unknown", contract_renewal_year: 2027 });
+      await api.createVendor(demoOrg.id, { ...vendorBase, name: "CoreLedger Banking Suite", category: "Core banking", service_endpoint: null, data_access: "Payment data", criticality: "Critical", supported_asset_ids: [legacyApi.id], pq_roadmap: "Published", pq_target_year: 2031, hybrid_tls_support: "Planned", pq_signature_support: "Planned" });
+      for (const vendor of [edge, gateway]) await api.scanVendor(vendor.id, "demo");
       setMessage("Demo assessment created using real backend APIs and deterministic scanner results."); setView("overview"); await refresh(demoOrg.id);
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Demo setup failed"); } finally { setBusy(false); }
   }
@@ -129,6 +136,7 @@ export default function Home() {
     if (view === "risk") return <RiskView orgRisk={orgRisk} risks={risks} assets={assets} />;
     if (view === "roadmap") return <RoadmapView items={filteredRoadmap} allItems={roadmap?.items ?? []} assets={assets} filters={{ asset: roadmapAsset, priority: roadmapPriority }} setters={{ setAsset: setRoadmapAsset, setPriority: setRoadmapPriority }} />;
     if (view === "governance") return <GovernanceView governance={governance} />;
+    if (view === "vendors") return <VendorReadiness key={org.id} orgId={org.id} assets={assets} />;
     if (view === "reports") return <ReportsView reports={reports} generateReport={generateReport} busy={busy} cbomUrl={orgId ? api.cbomUrl(orgId) : null} />;
     return <Placeholder icon={Settings} title="Settings" body="Scanner mode, API configuration, and organization preferences can be managed here later. No secrets are stored in the frontend." />;
   }

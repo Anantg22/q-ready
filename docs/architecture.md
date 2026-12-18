@@ -60,3 +60,9 @@ PDF reports are generated with ReportLab from structured backend facts: organiza
 HNDL exposure is driven by key establishment: an asset that negotiates ML-KEM hybrid key exchange by default is not HNDL-exposed, even when its certificate is still classical. `backend/app/scoring/mosca.py` turns data shelf life (X) and crypto-agility-based migration time (Y) into start-by and complete-by years against a configurable threat year (Z, `QUANTUM_THREAT_YEAR`), capped by the 2029 Q-SAFE target.
 
 `backend/app/cbom/` exports a CycloneDX 1.6 Cryptography Bill of Materials from the latest scans. `backend/app/pqc/` holds the reference quantum-safe payment protocol (hybrid ECDSA P-256 + ML-DSA-65 signatures, hybrid X25519 + ML-KEM-768 encryption) and its benchmark, built on the `cryptography` package.
+
+## Vendor Readiness Layer
+
+`backend/app/vendors/readiness.py` scores third parties from scan evidence (the vendor endpoint's PQ key-exchange status) and attestations (roadmap, target year, hybrid TLS, PQ signatures, CBOM, contract clause). The vendor's target year is compared with the earliest Mosca complete-by year among the assets that depend on it. A verified PQ endpoint meets the key-exchange deadline regardless of the stated target. Vendors appear as CycloneDX services in the CBOM and in the PDF report.
+
+Live scans run OpenSSL in a worker thread rather than an asyncio subprocess, because asyncio subprocesses are unavailable on Windows when uvicorn runs with `--reload`.

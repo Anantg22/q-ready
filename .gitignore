@@ -26,5 +26,7 @@ Thumbs.db
 generated_reports/
 backend/generated_reports/
 
+*.tsbuildinfo
+
 # Local tooling (machine-specific paths)
 .claude/

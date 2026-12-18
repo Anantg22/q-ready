@@ -9,6 +9,7 @@ from app.api.health import router as health_router
 from app.api.organizations import router as organizations_router
 from app.api.pqc import router as pqc_router
 from app.api.reports import router as reports_router
+from app.api.vendors import router as vendors_router
 from app.config import get_settings
 from app.database import init_db
 
@@ -41,3 +42,4 @@ app.include_router(organizations_router, prefix="/api")
 app.include_router(assets_router, prefix="/api")
 app.include_router(reports_router, prefix="/api")
 app.include_router(pqc_router, prefix="/api")
+app.include_router(vendors_router, prefix="/api")

@@ -1,6 +1,7 @@
 import asyncio
 import re
 import shutil
+import subprocess
 from urllib.parse import urlparse
 
 from app.scanners.base import BaseScanner, ScanResult, now_utc
@@ -144,24 +145,27 @@ class OpenSSLScanner(BaseScanner):
         )
 
 
-async def run_openssl(args: list[str], input_text: str | None = None) -> tuple[int, str]:
+def _run_openssl_blocking(args: list[str], input_text: str | None) -> tuple[int, str]:
     try:
-        process = await asyncio.create_subprocess_exec(
-            "openssl",
-            *args,
-            stdin=asyncio.subprocess.PIPE if input_text is not None else None,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.STDOUT,
-        )
-        stdout, _ = await asyncio.wait_for(
-            process.communicate(input_text.encode("utf-8") if input_text is not None else None),
+        completed = subprocess.run(
+            ["openssl", *args],
+            # Empty stdin gives s_client an immediate EOF, so it closes after the handshake.
+            input=(input_text or "").encode("utf-8"),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
             timeout=OpenSSLScanner.timeout_seconds,
         )
-        return process.returncode or 0, stdout.decode("utf-8", errors="replace")
-    except asyncio.TimeoutError:
+        return completed.returncode, completed.stdout.decode("utf-8", errors="replace")
+    except subprocess.TimeoutExpired:
         return 124, "OpenSSL command timed out."
     except OSError as exc:
         return 1, str(exc)
+
+
+async def run_openssl(args: list[str], input_text: str | None = None) -> tuple[int, str]:
+    # A worker thread works on every event loop. asyncio subprocesses fail with NotImplementedError on
+    # Windows when uvicorn runs with --reload (it uses a selector loop without subprocess support).
+    return await asyncio.to_thread(_run_openssl_blocking, args, input_text)
 
 
 def parse_target(target: str) -> tuple[str, int]:

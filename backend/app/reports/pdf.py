@@ -89,6 +89,15 @@ def build_quantum_readiness_pdf(path: Path, data: dict[str, Any]) -> None:
         hndl_rows.append([risk["asset"], risk["hndl"]["level"], risk["hndl"]["rationale"], risk["hndl"]["recommended_action"]])
     story.append(_table(hndl_rows, [1.0 * inch, 0.65 * inch, 2.7 * inch, 1.9 * inch]))
 
+    section("Migration Deadlines (Mosca's Inequality)")
+    story.append(Paragraph("Migration must finish before data protected today could be decrypted: years the data must stay secret (X) plus years to migrate (Y) must not exceed the years until a cryptographically relevant quantum computer (Z). Deadlines are also capped by the 2029 target proposed in RBI's Q-SAFE report.", styles["Small"]))
+    mosca_rows = [["Asset", "Status", "Start By", "Complete By", "X / Y / Z", "Applies To"]]
+    for risk in data["risks"]:
+        mosca = risk.get("mosca")
+        if mosca:
+            mosca_rows.append([risk["asset"], mosca["status"], mosca["start_by_year"], mosca["complete_by_year"], f"{mosca['shelf_life_years']} / {mosca['migration_years']} / {mosca['threat_year']}", mosca["applies_to"]])
+    story.append(_table(mosca_rows, [1.6 * inch, 0.8 * inch, 0.75 * inch, 0.9 * inch, 1.0 * inch, 1.15 * inch]))
+
     section("Cryptographic Posture")
     crypto_rows = [["Asset", "Modern Classical", "Legacy/Deprecated", "Quantum-Sensitive Public Key", "Evidence"]]
     for risk in data["risks"]:
@@ -103,6 +112,19 @@ def build_quantum_readiness_pdf(path: Path, data: dict[str, Any]) -> None:
         story.append(_table(rows, [0.8 * inch, 0.8 * inch, 1.0 * inch, 0.65 * inch, 1.5 * inch, 1.55 * inch]))
     else:
         story.append(Paragraph("No scanner-backed findings are currently recorded.", styles["BodyText"]))
+
+    section("Third-Party Post-Quantum Readiness")
+    vendors = data.get("vendors") or []
+    if vendors:
+        story.append(Paragraph("Vendors are assessed on scan evidence from their service endpoints and on their own attestations, and their target year is checked against the deadlines of the assets that depend on them.", styles["Small"]))
+        rows = [["Vendor", "Category", "Status", "Score", "Evidence", "Required By", "Vendor Target", "Top Action"]]
+        for vendor in vendors:
+            assessment = vendor["assessment"]
+            top = assessment["actions"][0]["title"] if assessment["actions"] else "-"
+            rows.append([vendor["name"], vendor["category"], assessment["status"], assessment["score"], assessment["evidence_basis"], assessment["required_by_year"], vendor["pq_target_year"] or "-", top])
+        story.append(_table(rows, [0.95 * inch, 0.8 * inch, 0.65 * inch, 0.45 * inch, 0.95 * inch, 0.6 * inch, 0.6 * inch, 1.2 * inch]))
+    else:
+        story.append(Paragraph("No vendors have been registered for this organization.", styles["BodyText"]))
 
     section("Governance Alignment")
     story.append(Paragraph(DISCLAIMER, styles["Small"]))

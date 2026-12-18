@@ -153,6 +153,55 @@ export type PaymentDemo = {
   disclaimer: string;
 };
 
+export type VendorPayload = {
+  name: string;
+  category: string;
+  service_endpoint: string | null;
+  data_access: string;
+  criticality: string;
+  supported_asset_ids: number[];
+  pq_roadmap: string;
+  pq_target_year: number | null;
+  hybrid_tls_support: string;
+  pq_signature_support: string;
+  cbom_provided: boolean;
+  crypto_agility_clause: boolean;
+  contract_renewal_year: number | null;
+  notes: string | null;
+};
+
+export type VendorAssessment = {
+  score: number;
+  status: "Blocking" | "At risk" | "On track" | "Ready";
+  evidence_basis: string;
+  scan_pq_status: string;
+  required_by_year: number;
+  required_by_source: string;
+  deadline_gap_years: number | null;
+  contradictions: string[];
+  rationale: string[];
+  actions: { priority: string; title: string; description: string }[];
+};
+
+export type Vendor = VendorPayload & {
+  id: number;
+  organization_id: number;
+  scanner: string | null;
+  scan_status: string | null;
+  scan_error: string | null;
+  scanned_at: string | null;
+  key_exchange_group: string | null;
+  assessment: VendorAssessment;
+};
+
+export type VendorPortfolio = {
+  organization_id: number;
+  vendor_count: number;
+  status_counts: Record<string, number>;
+  blocking_vendors: string[];
+  vendors: Vendor[];
+};
+
 export type PqcBenchmark = {
   iterations: number;
   rows: { operation: string; classical_ms: number; hybrid_ms: number; overhead_ms: number; classical_bytes: number; hybrid_bytes: number }[];
@@ -276,5 +325,12 @@ export const api = {
   runPaymentDemo: (amount: string, tamperAmount: string | null) => request<PaymentDemo>("/api/pqc/payment-demo", { method: "POST", body: JSON.stringify({ amount, tamper_amount: tamperAmount }) }),
   runPqcBenchmark: (iterations = 200) => request<PqcBenchmark>(`/api/pqc/benchmark?iterations=${iterations}`),
   cbomUrl: (organizationId: number) => `${apiBaseUrl}/api/organizations/${organizationId}/cbom`,
+  listVendors: (organizationId: number) => request<VendorPortfolio>(`/api/organizations/${organizationId}/vendors`),
+  createVendor: (organizationId: number, payload: VendorPayload) => request<Vendor>(`/api/organizations/${organizationId}/vendors`, { method: "POST", body: JSON.stringify(payload) }),
+  scanVendor: (vendorId: number, scanner: "demo" | "openssl") => request<Vendor>(`/api/vendors/${vendorId}/scan`, { method: "POST", body: JSON.stringify({ scanner }) }),
+  deleteVendor: async (vendorId: number) => {
+    const response = await fetch(`${apiBaseUrl}/api/vendors/${vendorId}`, { method: "DELETE" });
+    if (!response.ok) throw new Error(`Delete failed with status ${response.status}`);
+  },
   runScan: (assetId: number, scanner: "demo" | "openssl" = "demo") => request<ScanResult>(`/api/assets/${assetId}/scan`, { method: "POST", body: JSON.stringify({ scanner }) }),
 };

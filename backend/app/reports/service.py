@@ -5,9 +5,10 @@ from sqlalchemy.orm import Session
 
 from app.api.assets import findings_for_asset, latest_scan_for_asset, risk_response
 from app.api.organizations import assets_for_organization
+from app.api.vendors import asset_deadlines, vendor_response
 from app.config import get_settings
 from app.governance import map_governance
-from app.models import Finding, GovernanceMapping, Organization, Report, RoadmapItem
+from app.models import Finding, GovernanceMapping, Organization, Report, RoadmapItem, Vendor
 from app.reports.narrative import narrative_generator_for
 from app.reports.pdf import build_quantum_readiness_pdf
 from app.roadmap import generate_roadmap_items
@@ -80,6 +81,9 @@ def create_report(db: Session, organization: Organization) -> Report:
         "quantum_relevance": finding.quantum_relevance,
     } for finding in all_findings]
 
+    deadlines = asset_deadlines(db, organization.id)
+    vendors = [vendor_response(vendor, deadlines) for vendor in db.query(Vendor).filter(Vendor.organization_id == organization.id).all()]
+
     data = {
         "date": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
         "organization": {"name": organization.name, "organization_type": organization.organization_type, "industry": organization.industry},
@@ -104,6 +108,7 @@ def create_report(db: Session, organization: Organization) -> Report:
         "risks": risks,
         "roadmap": roadmap,
         "governance": governance,
+        "vendors": vendors,
     }
 
     output_dir = Path(settings.report_output_dir)

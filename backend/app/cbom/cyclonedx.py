@@ -144,7 +144,7 @@ def _algorithm_component(name: str) -> dict[str, Any]:
     return component
 
 
-def build_cbom(organization: Organization, entries: list[tuple[Asset, ScanResult | None, RiskAssessment]]) -> dict[str, Any]:
+def build_cbom(organization: Organization, entries: list[tuple[Asset, ScanResult | None, RiskAssessment]], vendors: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     components: dict[str, dict[str, Any]] = {}
     dependencies: list[dict[str, Any]] = []
     usage: dict[str, int] = {}
@@ -232,6 +232,32 @@ def build_cbom(organization: Organization, entries: list[tuple[Asset, ScanResult
         }
         dependencies.append({"ref": app_ref, "dependsOn": sorted(set(depends_on))})
 
+    services = []
+    for vendor in vendors or []:
+        assessment = vendor["assessment"]
+        service_ref = f"vendor/{vendor['id']}"
+        service: dict[str, Any] = {
+            "bom-ref": service_ref,
+            "provider": {"name": vendor["name"]},
+            "name": f"{vendor['name']} ({vendor['category']})",
+            "properties": [
+                {"name": "q-ready:vendor_status", "value": assessment["status"]},
+                {"name": "q-ready:vendor_score", "value": str(assessment["score"])},
+                {"name": "q-ready:evidence_basis", "value": assessment["evidence_basis"]},
+                {"name": "q-ready:pq_key_exchange_status", "value": assessment["scan_pq_status"]},
+                {"name": "q-ready:required_by_year", "value": str(assessment["required_by_year"])},
+                {"name": "q-ready:vendor_pq_target_year", "value": str(vendor.get("pq_target_year") or "unknown")},
+                {"name": "q-ready:data_access", "value": vendor["data_access"]},
+            ],
+        }
+        if vendor.get("service_endpoint"):
+            service["endpoints"] = [f"https://{vendor['service_endpoint']}"]
+        services.append(service)
+        for asset_id in vendor.get("supported_asset_ids") or []:
+            for dependency in dependencies:
+                if dependency["ref"] == f"asset/{asset_id}":
+                    dependency["dependsOn"] = sorted(set(dependency["dependsOn"]) | {service_ref})
+
     quantum_vulnerable = sorted(name for name in usage if ALGORITHMS.get(name, ("", 0, 0, None))[2] == 0 and ALGORITHMS.get(name, ("unknown",))[0] in {"key-agree", "pke", "signature"})
     return {
         "bomFormat": "CycloneDX",
@@ -249,5 +275,6 @@ def build_cbom(organization: Organization, entries: list[tuple[Asset, ScanResult
             ],
         },
         "components": list(components.values()),
+        **({"services": services} if services else {}),
         "dependencies": dependencies,
     }

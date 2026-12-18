@@ -6,5 +6,6 @@ from app.models.report import Report
 from app.models.risk_score import RiskScore
 from app.models.roadmap_item import RoadmapItem
 from app.models.scan_result import ScanResult
+from app.models.vendor import Vendor
 
-__all__ = ["Asset", "Finding", "GovernanceMapping", "Organization", "Report", "RiskScore", "RoadmapItem", "ScanResult"]
+__all__ = ["Asset", "Finding", "GovernanceMapping", "Organization", "Report", "RiskScore", "RoadmapItem", "ScanResult", "Vendor"]

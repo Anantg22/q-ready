@@ -1,4 +1,4 @@
-﻿from datetime import UTC, datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import DateTime, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -22,3 +22,4 @@ class Organization(Base):
     )
 
     assets = relationship("Asset", back_populates="organization", cascade="all, delete-orphan")
+    vendors = relationship("Vendor", back_populates="organization", cascade="all, delete-orphan")
