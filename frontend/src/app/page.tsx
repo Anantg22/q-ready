@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw, Settings } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 
 import {
   api,
@@ -19,7 +19,7 @@ import {
 } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { View, ScanStage, stages, emptyOrg, emptyAsset } from "@/lib/options";
-import { inputClass, Placeholder, EmptyWorkspace, Loading, Status } from "@/components/common";
+import { inputClass, EmptyWorkspace, Loading, Status } from "@/components/common";
 import { MenuButton, Sidebar } from "@/components/app-shell";
 import { Landing } from "@/components/landing";
 import { Overview } from "@/components/views/overview";
@@ -29,6 +29,7 @@ import { RiskView } from "@/components/views/risk";
 import { RoadmapView } from "@/components/views/roadmap";
 import { GovernanceView } from "@/components/views/governance";
 import { ReportsView } from "@/components/views/reports";
+import { SettingsView } from "@/components/views/settings";
 import { seedDemoOrganization } from "@/lib/demo-seed";
 import { PqcPaymentDemo } from "@/components/pqc-payment-demo";
 import { VendorReadiness } from "@/components/vendor-readiness";
@@ -90,7 +91,8 @@ export default function Home() {
     try {
       const orgList = await api.listOrganizations();
       setOrgs(orgList);
-      const nextOrgId = preferredOrgId ?? orgId ?? orgList[0]?.id ?? null;
+      const wanted = preferredOrgId ?? orgId;
+      const nextOrgId = orgList.some((item) => item.id === wanted) ? wanted : (orgList[0]?.id ?? null);
       setOrgId(nextOrgId);
       if (!nextOrgId) {
         setAssets([]);
@@ -237,6 +239,24 @@ export default function Home() {
     }
   }
 
+  async function deleteOrganization() {
+    if (!org) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await api.deleteOrganization(org.id);
+      setScans({});
+      setView("overview");
+      setMessage(`Deleted ${org.name} and all of its assessment data.`);
+      await refresh(orgs.find((item) => item.id !== org.id)?.id);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Organization could not be deleted");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function renderView() {
     if (view === "pqc") return <PqcPaymentDemo />;
     if (!org) return <EmptyWorkspace onStart={() => setView("assets")} />;
@@ -307,10 +327,12 @@ export default function Home() {
         />
       );
     return (
-      <Placeholder
-        icon={Settings}
-        title="Settings"
-        body="Scanner mode, API configuration, and organization preferences can be managed here later. No secrets are stored in the frontend."
+      <SettingsView
+        key={org.id}
+        organization={org}
+        assetCount={assets.length}
+        deleteOrganization={deleteOrganization}
+        busy={busy}
       />
     );
   }

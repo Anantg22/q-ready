@@ -1,12 +1,16 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+import logging
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.api.assets import findings_for_asset, latest_scan_for_asset, risk_response
 from app.cbom import build_cbom
+from app.config import get_settings
 from app.database import get_db
 from app.governance import GOVERNANCE_DISCLAIMER, map_governance
-from app.models import Asset, Finding, GovernanceMapping, Organization, RiskScore, RoadmapItem, Vendor
+from app.models import Asset, Finding, GovernanceMapping, Organization, Report, RiskScore, RoadmapItem, Vendor
 from app.roadmap import generate_roadmap_items
 from app.schemas.asset import AssetCreate, AssetRead
 from app.schemas.organization import OrganizationCreate, OrganizationRead
@@ -18,6 +22,7 @@ from app.scoring import aggregate_organization_score, assess_asset_risk
 
 
 router = APIRouter(prefix="/organizations", tags=["organizations"])
+logger = logging.getLogger(__name__)
 
 
 @router.post("", response_model=OrganizationRead, status_code=status.HTTP_201_CREATED)
@@ -45,6 +50,36 @@ def get_organization(organization_id: int, db: Session = Depends(get_db)) -> Org
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found")
     return organization
 
+
+
+def remove_report_file(file_path: str) -> None:
+    """Delete a generated PDF, but only if it lies inside the configured report folder."""
+    report_dir = Path(get_settings().report_output_dir).resolve()
+    path = Path(file_path).resolve()
+    if not path.is_relative_to(report_dir):
+        logger.warning("Not deleting report file outside %s: %s", report_dir, path)
+        return
+    path.unlink(missing_ok=True)
+
+
+@router.delete("/{organization_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_organization(organization_id: int, db: Session = Depends(get_db)) -> Response:
+    """Delete an organization with its assets, scans, findings, scores, roadmap, vendors and reports."""
+    organization = db.get(Organization, organization_id)
+    if organization is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found")
+    reports = db.query(Report).filter(Report.organization_id == organization_id).all()
+    report_files = [report.file_path for report in reports]
+    for report in reports:
+        db.delete(report)
+    db.delete(organization)  # assets and vendors (and everything under assets) cascade
+    db.commit()
+    for file_path in report_files:  # after commit, so a failed delete never leaves rows pointing at missing files
+        try:
+            remove_report_file(file_path)
+        except OSError as exc:
+            logger.warning("Could not delete report file %s: %s", file_path, exc)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 @router.post("/{organization_id}/assets", response_model=AssetRead, status_code=status.HTTP_201_CREATED)
 def create_asset(

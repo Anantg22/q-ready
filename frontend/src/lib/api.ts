@@ -347,6 +347,10 @@ export const api = {
     request<Vendor>(`/api/organizations/${organizationId}/vendors`, { method: "POST", body: JSON.stringify(payload) }),
   scanVendor: (vendorId: number, scanner: "demo" | "openssl") =>
     request<Vendor>(`/api/vendors/${vendorId}/scan`, { method: "POST", body: JSON.stringify({ scanner }) }),
+  deleteOrganization: async (organizationId: number) => {
+    const response = await fetch(`${apiBaseUrl}/api/organizations/${organizationId}`, { method: "DELETE" });
+    if (!response.ok) throw new Error(`Delete failed with status ${response.status}`);
+  },
   deleteVendor: async (vendorId: number) => {
     const response = await fetch(`${apiBaseUrl}/api/vendors/${vendorId}`, { method: "DELETE" });
     if (!response.ok) throw new Error(`Delete failed with status ${response.status}`);

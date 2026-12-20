@@ -1,4 +1,4 @@
-import { Activity, Map, RefreshCw, ShieldCheck } from "lucide-react";
+import { Activity, RefreshCw, ShieldCheck } from "lucide-react";
 
 import { Asset, Finding, RiskScore } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -140,18 +140,6 @@ export function Badge({ label }: { label: string }) {
         ? "border-cyan-300/40 bg-cyan-400/10 text-cyan-100"
         : "border-emerald-300/40 bg-emerald-400/10 text-emerald-100";
   return <span className={`inline-flex rounded-md border px-2 py-1 text-xs ${tone}`}>{label}</span>;
-}
-
-export function Placeholder({ icon: Icon, title, body }: { icon: typeof Map; title: string; body: string }) {
-  return (
-    <Card>
-      <CardContent className="flex min-h-80 flex-col items-center justify-center p-8 text-center">
-        <Icon className="h-8 w-8 text-cyan-300" aria-hidden="true" />
-        <h2 className="mt-4 text-2xl font-semibold tracking-normal">{title}</h2>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">{body}</p>
-      </CardContent>
-    </Card>
-  );
 }
 
 export function EmptyWorkspace({ onStart }: { onStart: () => void }) {

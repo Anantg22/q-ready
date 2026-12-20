@@ -84,6 +84,7 @@ cd frontend && npm run typecheck
 | `GET /api/organizations/{id}/risk` | Risk, HNDL and Mosca deadline per asset |
 | `GET /api/organizations/{id}/roadmap` | Prioritised migration actions |
 | `GET /api/organizations/{id}/cbom` | CycloneDX 1.6 CBOM download (vendors included as services) |
+| `DELETE /api/organizations/{id}` | Delete an organization with all its assets, scans, vendors and report PDFs |
 | `GET/POST /api/organizations/{id}/vendors` | Vendor register with PQ readiness assessments |
 | `POST /api/vendors/{id}/scan` | Scan a vendor endpoint to verify its key-exchange claims |
 | `POST /api/organizations/{id}/reports` | Board-ready PDF |
