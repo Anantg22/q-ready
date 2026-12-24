@@ -1,7 +1,9 @@
-﻿import pytest
+import os
+
+import pytest
 
 from app.scanners import BaseScanner, DemoScanner, OpenSSLScanner
-from app.scanners.openssl import detect_deprecated_crypto, parse_certificate_text, parse_handshake_output
+from app.scanners.openssl import find_openssl, detect_deprecated_crypto, parse_certificate_text, parse_handshake_output
 from app.services.finding_normalizer import normalize_findings
 
 
@@ -72,12 +74,13 @@ SHA256 Fingerprint=AA:BB:CC
 
 @pytest.mark.anyio
 async def test_openssl_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("app.scanners.openssl.shutil.which", lambda _: None)
+    monkeypatch.setattr("app.scanners.openssl.find_openssl", lambda: None)
 
     result = await OpenSSLScanner().scan("example.com")
 
     assert result.scan_status == "failed"
-    assert result.error_message == "OpenSSL CLI is unavailable on this system. Live scans do not fall back to demo data."
+    assert "OpenSSL was not found" in result.error_message
+    assert "do not fall back to demo data" in result.error_message
     assert result.normalized_output == {}
 
 
@@ -277,3 +280,19 @@ async def test_live_scan_flags_classical_only_key_exchange(monkeypatch: pytest.M
     assert normalized["pq_key_exchange"]["status"] == "classical_only"
     findings = normalize_findings(normalized)
     assert any(f.title == "Classical-only key exchange (HNDL exposure)" and f.quantum_relevance == "Direct" for f in findings)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows install folders")
+def test_find_openssl_in_git_for_windows_when_not_on_path(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    program = tmp_path / "Git" / "usr" / "bin" / "openssl.exe"
+    program.parent.mkdir(parents=True)
+    program.write_bytes(b"")
+    monkeypatch.setenv("PATH", "")
+    for name in ("ProgramW6432", "ProgramFiles", "LOCALAPPDATA"):
+        monkeypatch.setenv(name, str(tmp_path))
+    monkeypatch.setattr("app.scanners.openssl.shutil.which", lambda _: None)
+
+    assert find_openssl() == str(program)
+    program.unlink()
+    assert find_openssl() is None
+

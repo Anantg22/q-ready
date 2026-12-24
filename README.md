@@ -51,7 +51,8 @@ docker compose up --build
 ```
 
 Then open http://localhost:3000. Click **Explore Demo** for a seeded assessment, or open **Quantum-Safe Payments** for
-the protocol demo. For live scans, the backend needs OpenSSL 3.5 or newer, which is the first version with ML-KEM.
+the protocol demo. For live scans, the backend needs OpenSSL 3.5 or newer, which is the first version with ML-KEM. On Windows, the copy inside Git for Windows is found
+automatically if it is recent enough; set `OPENSSL_PATH` to use another one.
 
 ### Local development
 

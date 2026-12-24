@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     )
     report_output_dir: str = Field(default="./generated_reports", alias="REPORT_OUTPUT_DIR")
     openai_api_key: str | None = Field(default=None, alias="OPENAI_API_KEY")
+    # Full path to the openssl program; found automatically when unset.
+    openssl_path: str | None = Field(default=None, alias="OPENSSL_PATH")
     # Planning assumption for Mosca's inequality (year a quantum computer could break RSA/ECC).
     quantum_threat_year: int = Field(default=2035, alias="QUANTUM_THREAT_YEAR")
 

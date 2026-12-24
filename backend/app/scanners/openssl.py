@@ -1,9 +1,12 @@
 import asyncio
+import os
 import re
 import shutil
 import subprocess
+from pathlib import Path
 from urllib.parse import urlparse
 
+from app.config import get_settings
 from app.scanners.base import BaseScanner, ScanResult, now_utc
 
 
@@ -25,7 +28,7 @@ class OpenSSLScanner(BaseScanner):
 
     async def scan(self, target: str) -> ScanResult:
         started_at = now_utc()
-        if shutil.which("openssl") is None:
+        if find_openssl() is None:
             return ScanResult(
                 scanner=self.name,
                 target=target,
@@ -34,7 +37,7 @@ class OpenSSLScanner(BaseScanner):
                 completed_at=now_utc(),
                 raw_output={},
                 normalized_output={},
-                error_message="OpenSSL CLI is unavailable on this system. Live scans do not fall back to demo data.",
+                error_message="OpenSSL was not found. Install Git for Windows or OpenSSL 3.5+, or set OPENSSL_PATH to the openssl program, then restart the backend. Live scans do not fall back to demo data.",
             )
 
         host, port = parse_target(target)
@@ -145,10 +148,34 @@ class OpenSSLScanner(BaseScanner):
         )
 
 
+def find_openssl() -> str | None:
+    """Locate the openssl program: OPENSSL_PATH if set, then PATH, then the usual Windows install folders.
+
+    Git for Windows ships openssl but puts only its cmd folder on PATH, so PowerShell and cmd cannot see it.
+    """
+    configured = get_settings().openssl_path
+    if configured:
+        return shutil.which(configured)
+    on_path = shutil.which("openssl")
+    if on_path:
+        return on_path
+    if os.name != "nt":
+        return None
+    roots = [Path(os.environ[name]) for name in ("ProgramW6432", "ProgramFiles") if os.environ.get(name)]
+    if os.environ.get("LOCALAPPDATA"):
+        roots.append(Path(os.environ["LOCALAPPDATA"]) / "Programs")
+    git = shutil.which("git")
+    git_folders = [Path(git).resolve().parent.parent] if git else []
+    git_folders += [root / "Git" for root in roots]
+    candidates = [root / "OpenSSL-Win64" / "bin" / "openssl.exe" for root in roots]
+    candidates += [folder / sub / "bin" / "openssl.exe" for folder in git_folders for sub in ("mingw64", "ucrt64", "usr")]
+    return next((str(path) for path in candidates if path.is_file()), None)
+
+
 def _run_openssl_blocking(args: list[str], input_text: str | None) -> tuple[int, str]:
     try:
         completed = subprocess.run(
-            ["openssl", *args],
+            [find_openssl() or "openssl", *args],
             # Empty stdin gives s_client an immediate EOF, so it closes after the handshake.
             input=(input_text or "").encode("utf-8"),
             stdout=subprocess.PIPE,
