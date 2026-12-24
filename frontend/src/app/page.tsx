@@ -23,7 +23,7 @@ import { inputClass, EmptyWorkspace, Loading, Status } from "@/components/common
 import { MenuButton, Sidebar } from "@/components/app-shell";
 import { Landing } from "@/components/landing";
 import { Overview } from "@/components/views/overview";
-import { AssetsView } from "@/components/views/assets";
+import { AssetsView, FirstOrganization } from "@/components/views/assets";
 import { FindingsView } from "@/components/views/findings";
 import { RiskView } from "@/components/views/risk";
 import { RoadmapView } from "@/components/views/roadmap";
@@ -259,6 +259,8 @@ export default function Home() {
 
   function renderView() {
     if (view === "pqc") return <PqcPaymentDemo />;
+    if (!org && view === "assets")
+      return <FirstOrganization orgForm={orgForm} setOrgForm={setOrgForm} createOrg={createOrg} busy={busy} />;
     if (!org) return <EmptyWorkspace onStart={() => setView("assets")} />;
     if (view === "overview")
       return (

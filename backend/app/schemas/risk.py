@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -49,6 +50,7 @@ class RiskScoreRead(BaseModel):
     crypto_classification: CryptoClassificationRead
     hndl: HndlAssessmentRead
     mosca: MoscaAssessmentRead | None = None
+    scan_evidence: Literal["current", "failed", "not_scanned"]
 
     model_config = ConfigDict(from_attributes=True)
 

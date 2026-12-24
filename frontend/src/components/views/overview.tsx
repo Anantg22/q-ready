@@ -3,7 +3,15 @@ import { Activity, AlertTriangle, Layers3, LockKeyhole } from "lucide-react";
 import { Asset, Finding, Organization, OrganizationRisk, RiskScore, ScanResult } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { zeroDimensions, averageDimensions } from "@/lib/risk-math";
-import { Metric, ScoreRing, Dimension, Empty, AssetRiskRow, FindingSnippet } from "@/components/common";
+import {
+  ProvisionalScores,
+  Metric,
+  ScoreRing,
+  Dimension,
+  Empty,
+  AssetRiskRow,
+  FindingSnippet,
+} from "@/components/common";
 
 export function Overview({
   organization,
@@ -45,6 +53,7 @@ export function Overview({
                 <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
                   {orgRisk?.rationale ?? "Create assets and run scans to calculate a deterministic quantum-risk score."}
                 </p>
+                <ProvisionalScores risks={Object.values(risks)} />
               </div>
             </div>
           </CardContent>

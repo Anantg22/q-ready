@@ -26,6 +26,23 @@ import {
   RiskDimensions,
 } from "@/components/common";
 
+/** Shown until the first organization exists; every other view needs one. */
+export function FirstOrganization(props: Parameters<typeof OrgForm>[0]) {
+  return (
+    <Card className="mx-auto max-w-xl">
+      <CardHeader>
+        <CardTitle>Create your first organization</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <p className="text-sm leading-6 text-muted-foreground">
+          An organization holds the assets, vendors and reports of one assessment. You can add assets next.
+        </p>
+        <OrgForm {...props} />
+      </CardContent>
+    </Card>
+  );
+}
+
 export function AssetsView(props: {
   assets: Asset[];
   selected: Asset | null;

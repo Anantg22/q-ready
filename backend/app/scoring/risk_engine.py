@@ -68,6 +68,20 @@ class RiskAssessment:
     crypto_classification: CryptoClassification
     hndl: HndlAssessment
     mosca: MoscaAssessment
+    scan_evidence: str  # current, failed or not_scanned
+
+
+def scan_evidence_status(latest_scan: ScanResult | None) -> str:
+    if latest_scan is None:
+        return "not_scanned"
+    return "current" if latest_scan.scan_status == "completed" else "failed"
+
+
+SCAN_EVIDENCE_NOTES = {
+    "current": "",
+    "failed": " The latest scan failed, so this score is provisional: it does not reflect the endpoint's current TLS configuration.",
+    "not_scanned": " This asset has not been scanned, so this score is provisional: it is based only on the asset details entered.",
+}
 
 
 def risk_label_for_score(score: float) -> str:
@@ -113,6 +127,7 @@ def assess_asset_risk(asset: Asset, findings: list[Finding], latest_scan: ScanRe
         2,
     )
     risk_label = risk_label_for_score(total_score)
+    scan_evidence = scan_evidence_status(latest_scan)
     hndl = assess_hndl(
         asset=asset,
         crypto_classification=crypto_classification,
@@ -125,7 +140,7 @@ def assess_asset_risk(asset: Asset, findings: list[Finding], latest_scan: ScanRe
         f"cryptographic weakness {crypto_weakness_score} * 25%, confidentiality horizon {confidentiality_horizon_score} * 20%, "
         f"business criticality {business_criticality_score} * 15%, crypto agility risk {crypto_agility_score} * 15%. "
         f"Classical public-key cryptography is treated as future migration exposure, not as currently broken."
-        f"{horizon_note}"
+        f"{horizon_note}{SCAN_EVIDENCE_NOTES[scan_evidence]}"
     )
     return RiskAssessment(
         internet_exposure_score=internet_exposure_score,
@@ -139,6 +154,7 @@ def assess_asset_risk(asset: Asset, findings: list[Finding], latest_scan: ScanRe
         crypto_classification=crypto_classification,
         hndl=hndl,
         mosca=assess_mosca(asset, crypto_classification, threat_year or get_settings().quantum_threat_year),
+        scan_evidence=scan_evidence,
     )
 
 

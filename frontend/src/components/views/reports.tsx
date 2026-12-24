@@ -84,7 +84,7 @@ export function ReportRow({ report }: { report: Report }) {
         <div>
           <p className="font-medium">{report.title}</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {new Date(report.created_at).toLocaleString()} ? {report.status} ? Narrative: {report.narrative_generator}
+            {new Date(report.created_at).toLocaleString()} · {report.status} · Narrative: {report.narrative_generator}
           </p>
           <p className="mt-3 max-w-4xl leading-6 text-muted-foreground">{report.summary}</p>
         </div>

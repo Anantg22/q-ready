@@ -69,6 +69,9 @@ def build_quantum_readiness_pdf(path: Path, data: dict[str, Any]) -> None:
 
     section("Overall Quantum Risk")
     story.append(Paragraph(_p(data["risk_rationale"]), styles["BodyText"]))
+    provisional = [risk["asset"] for risk in data["risks"] if risk["scan_evidence"] != "current"]
+    if provisional:
+        story.append(Paragraph(_p(f"Provisional scores (no current scan evidence): {', '.join(provisional)}."), styles["BodyText"]))
 
     section("Asset Inventory")
     rows = [["Asset", "Hostname", "Type", "Sensitivity", "Horizon", "Criticality", "Exposure"]]

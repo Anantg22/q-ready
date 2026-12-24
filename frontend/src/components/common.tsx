@@ -184,6 +184,23 @@ export function Status({ message, error }: { message: string; error: string }) {
   );
 }
 
+const provisionalReason = {
+  current: "",
+  failed: "The latest scan failed, so this score does not reflect the endpoint's current TLS configuration.",
+  not_scanned: "Not scanned yet, so this score is based only on the asset details entered.",
+};
+
+/** Organization-level warning when some asset scores have no current scan behind them. */
+export function ProvisionalScores({ risks }: { risks: RiskScore[] }) {
+  const count = risks.filter((risk) => risk.scan_evidence !== "current").length;
+  if (!count) return null;
+  return (
+    <p className="mt-3 text-sm text-amber-200">
+      Provisional: {count} of {risks.length} asset scores have no current scan evidence.
+    </p>
+  );
+}
+
 export function AssetRiskRow({ asset, risk }: { asset?: Asset; risk: RiskScore }) {
   return (
     <div className="rounded-md border border-border bg-[#091727] p-3 text-sm">
@@ -197,6 +214,11 @@ export function AssetRiskRow({ asset, risk }: { asset?: Asset; risk: RiskScore }
           {risk.mosca && (
             <p className="text-xs text-muted-foreground">
               Mosca: {risk.mosca.status} · start by {risk.mosca.start_by_year}
+            </p>
+          )}
+          {risk.scan_evidence !== "current" && (
+            <p className="text-xs text-amber-200">
+              Provisional: {risk.scan_evidence === "failed" ? "latest scan failed" : "not scanned"}
             </p>
           )}
         </div>
@@ -225,6 +247,11 @@ export function FindingSnippet({ finding, asset }: { finding: Finding; asset?: A
 export function RiskDimensions({ risk }: { risk: RiskScore }) {
   return (
     <div className="space-y-4">
+      {risk.scan_evidence !== "current" && (
+        <p className="rounded-md border border-amber-300/40 bg-amber-400/10 p-3 text-sm text-amber-100">
+          Provisional score. {provisionalReason[risk.scan_evidence]}
+        </p>
+      )}
       <Dimension label="Internet Exposure" value={risk.internet_exposure_score} />
       <Dimension label="Crypto Weakness" value={risk.crypto_weakness_score} />
       <Dimension label="Confidentiality Horizon" value={risk.confidentiality_horizon_score} />

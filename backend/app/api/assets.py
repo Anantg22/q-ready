@@ -146,4 +146,5 @@ def risk_response(risk_score: RiskScore, assessment) -> dict:
         "crypto_classification": CryptoClassificationRead(**assessment.crypto_classification.__dict__),
         "hndl": HndlAssessmentRead(**assessment.hndl.__dict__),
         "mosca": MoscaAssessmentRead(**assessment.mosca.__dict__),
+        "scan_evidence": assessment.scan_evidence,
     }

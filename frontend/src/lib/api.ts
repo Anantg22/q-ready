@@ -109,6 +109,7 @@ export type RiskScore = {
     recommended_action: string;
   };
   mosca?: MoscaAssessment | null;
+  scan_evidence: "current" | "failed" | "not_scanned";
 };
 
 export type MoscaAssessment = {

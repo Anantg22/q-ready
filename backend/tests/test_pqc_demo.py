@@ -1,3 +1,5 @@
+import pytest
+
 from app.pqc.payment_protocol import (
     RecipientKeys, SignerKeys, canonical_bytes, hybrid_decrypt, hybrid_encrypt, hybrid_sign, hybrid_verify,
     quantum_attacker_attempt, sample_payment,
@@ -47,3 +49,20 @@ def test_pqc_api(client) -> None:
     bench = client.get("/api/pqc/benchmark", params={"iterations": 10}).json()
     assert {row["operation"] for row in bench["rows"]} == {"Sign payment", "Verify payment", "Key establishment (sender)"}
     assert bench["per_payment_hybrid_ms"] > 0
+
+
+@pytest.mark.parametrize("amount", ["abc", "-5", "0", "0.00", "", "1.234", "1e5", "NaN", "\u0967\u0968"])
+def test_payment_demo_rejects_invalid_amounts(client, amount: str) -> None:
+    for body in ({"amount": amount}, {"amount": "100.00", "tamper_amount": amount}):
+        response = client.post("/api/pqc/payment-demo", json=body)
+        assert response.status_code == 422
+        assert "positive number" in response.json()["detail"]
+
+
+def test_payment_demo_rejects_unchanged_tamper_amount_and_allows_skipping_it(client) -> None:
+    same = client.post("/api/pqc/payment-demo", json={"amount": "100", "tamper_amount": "100.00"})
+    assert same.status_code == 422
+    assert "must differ" in same.json()["detail"]
+    skipped = client.post("/api/pqc/payment-demo", json={"amount": "100", "tamper_amount": None})
+    assert skipped.status_code == 200
+    assert skipped.json()["tamper_test"] is None

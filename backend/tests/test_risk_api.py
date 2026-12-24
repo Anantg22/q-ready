@@ -70,3 +70,27 @@ def test_organization_risk_nonexistent_org_returns_404(client: TestClient) -> No
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Organization not found"
+
+
+def test_risk_says_whether_a_current_scan_backs_the_score(client, created_asset, monkeypatch) -> None:
+    risk_url = f"/api/assets/{created_asset['id']}/risk"
+    scan_url = f"/api/assets/{created_asset['id']}/scan"
+
+    unscanned = client.get(risk_url).json()
+    assert unscanned["scan_evidence"] == "not_scanned"
+    assert "provisional" in unscanned["rationale"]
+
+    client.post(scan_url, json={"scanner": "demo"})
+    scanned = client.get(risk_url).json()
+    assert scanned["scan_evidence"] == "current"
+    assert "provisional" not in scanned["rationale"]
+
+    async def unreachable(args, input_text=None):
+        return 1, "connect: unreachable"
+
+    monkeypatch.setattr("app.scanners.openssl.run_openssl", unreachable)
+    assert client.post(scan_url, json={"scanner": "openssl"}).json()["scan_status"] == "failed"
+    failed = client.get(risk_url).json()
+    assert failed["scan_evidence"] == "failed"
+    assert "latest scan failed" in failed["rationale"]
+    assert client.post(f"/api/organizations/{created_asset['organization_id']}/reports").status_code == 201

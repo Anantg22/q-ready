@@ -57,6 +57,7 @@ export function PqcPaymentDemo() {
   async function runDemo() {
     setBusy("demo");
     setError("");
+    setDemo(null);
     try {
       setDemo(await api.runPaymentDemo(amount, tamperAmount.trim() ? tamperAmount : null));
     } catch (caught) {
