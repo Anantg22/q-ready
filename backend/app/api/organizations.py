@@ -125,13 +125,12 @@ def get_organization_findings(organization_id: int, db: Session = Depends(get_db
     if organization is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found")
 
-    return (
-        db.query(Finding)
-        .join(Asset, Finding.asset_id == Asset.id)
-        .filter(Asset.organization_id == organization_id)
-        .order_by(Finding.created_at.desc())
-        .all()
-    )
+    findings = [
+        finding
+        for asset in assets_for_organization(db, organization_id)
+        for finding in findings_for_asset(db, asset.id)
+    ]
+    return sorted(findings, key=lambda finding: finding.created_at, reverse=True)
 
 
 @router.get("/{organization_id}/risk", response_model=OrganizationRiskRead)

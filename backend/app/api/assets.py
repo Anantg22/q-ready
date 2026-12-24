@@ -113,9 +113,21 @@ def get_asset_risk(asset_id: int, db: Session = Depends(get_db)) -> dict:
 
 
 def findings_for_asset(db: Session, asset_id: int) -> list[Finding]:
+    """Findings from the latest completed scan. Older scans stay stored as history but no longer count.
+
+    A failed scan proves nothing was fixed, so the last completed scan's findings still stand after one.
+    """
+    completed_scan = (
+        db.query(ScanResult)
+        .filter(ScanResult.asset_id == asset_id, ScanResult.scan_status == "completed")
+        .order_by(ScanResult.started_at.desc(), ScanResult.id.desc())
+        .first()
+    )
+    if completed_scan is None:
+        return []
     return (
         db.query(Finding)
-        .filter(Finding.asset_id == asset_id)
+        .filter(Finding.scan_result_id == completed_scan.id)
         .order_by(Finding.created_at.desc())
         .all()
     )
@@ -125,7 +137,7 @@ def latest_scan_for_asset(db: Session, asset_id: int) -> ScanResult | None:
     return (
         db.query(ScanResult)
         .filter(ScanResult.asset_id == asset_id)
-        .order_by(ScanResult.started_at.desc())
+        .order_by(ScanResult.started_at.desc(), ScanResult.id.desc())
         .first()
     )
 
