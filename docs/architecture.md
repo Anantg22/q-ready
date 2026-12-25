@@ -57,7 +57,7 @@ PDF reports are generated with ReportLab from structured backend facts: organiza
 
 ## Post-Quantum Layers
 
-HNDL exposure is driven by key establishment: an asset that negotiates ML-KEM hybrid key exchange by default is not HNDL-exposed, even when its certificate is still classical. `backend/app/scoring/mosca.py` turns data shelf life (X) and crypto-agility-based migration time (Y) into start-by and complete-by years against a configurable threat year (Z, `QUANTUM_THREAT_YEAR`), capped by the 2029 Q-SAFE target.
+HNDL exposure is driven by key establishment: an asset that negotiates ML-KEM hybrid key exchange by default is not HNDL-exposed, even when its certificate is still classical. `backend/app/scoring/mosca.py` turns data shelf life (X) and crypto-agility-based migration time (Y) into start-by and complete-by years against a configurable threat year (Z, `QUANTUM_THREAT_YEAR`), capped at 2029, the reported Q-SAFE goal, as a planning assumption.
 
 `backend/app/cbom/` exports a CycloneDX 1.6 Cryptography Bill of Materials from the latest scans. `backend/app/pqc/` holds the reference quantum-safe payment protocol (hybrid ECDSA P-256 + ML-DSA-65 signatures, hybrid X25519 + ML-KEM-768 encryption) and its benchmark, built on the `cryptography` package.
 

@@ -61,7 +61,7 @@ def assess_vendor(vendor: Vendor, asset_deadlines: dict[int, tuple[str, int]]) -
         name, required_by = min(linked, key=lambda item: item[1])
         required_by_source = f"Mosca complete-by year of {name}"
     else:
-        required_by, required_by_source = REGULATORY_TARGET_YEAR, "RBI Q-SAFE proposed 2029 target (no linked assets)"
+        required_by, required_by_source = REGULATORY_TARGET_YEAR, "reported RBI Q-SAFE goal, used as a planning assumption; no linked assets"
 
     pq_status = scan_pq_status(vendor)
     evidenced = pq_status in {"pq_hybrid_default", "pq_supported_not_preferred", "classical_only"}

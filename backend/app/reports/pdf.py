@@ -93,7 +93,7 @@ def build_quantum_readiness_pdf(path: Path, data: dict[str, Any]) -> None:
     story.append(_table(hndl_rows, [1.0 * inch, 0.65 * inch, 2.7 * inch, 1.9 * inch]))
 
     section("Migration Deadlines (Mosca's Inequality)")
-    story.append(Paragraph("Migration must finish before data protected today could be decrypted: years the data must stay secret (X) plus years to migrate (Y) must not exceed the years until a cryptographically relevant quantum computer (Z). Deadlines are also capped by the 2029 target proposed in RBI's Q-SAFE report.", styles["Small"]))
+    story.append(Paragraph("Migration must finish before data protected today could be decrypted: years the data must stay secret (X) plus years to migrate (Y) must not exceed the years until a cryptographically relevant quantum computer (Z). Confidentiality deadlines are also capped at 2029, the reported non-binding RBI Q-SAFE goal, as a planning assumption.", styles["Small"]))
     mosca_rows = [["Asset", "Status", "Start By", "Complete By", "X / Y / Z", "Applies To"]]
     for risk in data["risks"]:
         mosca = risk.get("mosca")

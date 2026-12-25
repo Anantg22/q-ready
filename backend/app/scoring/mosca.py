@@ -7,8 +7,8 @@ Mosca's inequality: if X + Y > Z, data is at risk, where
 
 Rearranged, migration must start by year (threat_year - X - Y). Z is not knowable, so Q-Ready uses
 a configurable planning assumption anchored on published timelines rather than a prediction:
-NIST IR 8547 (draft) deprecates RSA/ECC in 2030 and disallows them in 2035. RBI's Q-SAFE committee
-report (Dec 2026, proposed, not binding) targets full PQC adoption in the financial sector by 2029.
+NIST IR 8547 (draft) deprecates RSA/ECC in 2030 and disallows them in 2035. News coverage of RBI's Q-SAFE
+report (Dec 2026) describes a proposed, non-binding goal of PQC adoption in the financial sector by 2029.
 """
 
 from dataclasses import dataclass
@@ -86,7 +86,7 @@ def assess_mosca(
         rationale = (
             f"Mosca's inequality: data must stay secret for {shelf_life} years (X) and migration takes about "
             f"{migration} years (Y). Against a planning threat year of {threat_year} (Z), migration must be complete "
-            f"by {threat_year - shelf_life}; the RBI Q-SAFE target of {REGULATORY_TARGET_YEAR} applies if earlier. "
+            f"by {threat_year - shelf_life}; the planning cap of {REGULATORY_TARGET_YEAR}, the reported non-binding RBI Q-SAFE goal, applies if earlier. "
             f"Completing by {complete_by} means starting by {start_by}."
         )
     else:
