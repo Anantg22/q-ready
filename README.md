@@ -11,8 +11,9 @@ with real ML-KEM and ML-DSA.
 
 - **RBI Q-SAFE.** RBI set up the Quantum Secure and Adaptive Financial Ecosystem committee in May 2026. Its terms of
   reference cover a cryptographic inventory through a Cryptography Bill of Materials (CBOM), crypto agility, the most
-  vulnerable systems, and vendor readiness. Its December 2026 report proposes full post-quantum adoption in financial
-  services by 2029.
+  vulnerable systems, and vendor readiness. News coverage of its December 2026 report describes a proposed, non-binding
+  goal of post-quantum adoption in financial services by 2029. Q-Ready uses 2029 as a planning assumption, not as a
+  regulatory deadline.
 - **NIST.** FIPS 203 (ML-KEM) and FIPS 204 (ML-DSA) are final standards. NIST's transition guidance deprecates RSA and
   ECC in 2030 and disallows them in 2035.
 - **Harvest now, decrypt later.** Payment, KYC and loan data must stay confidential for years. Traffic recorded today
@@ -24,7 +25,7 @@ with real ML-KEM and ML-DSA.
 |---|---|
 | **Post-quantum TLS detection** | Every scan makes two handshakes: a default one, and one that offers only ML-KEM and hybrid groups. Each endpoint is labelled `pq_hybrid_default`, `pq_supported_not_preferred`, `classical_only` or `unknown`. Example: cloudflare.com and google.com negotiate `X25519MLKEM768`, while github.com is classical only. |
 | **HNDL risk** | Exposure is driven by the key exchange, not the certificate. Hybrid ML-KEM removes harvest-now-decrypt-later exposure even when the certificate is still ECDSA. |
-| **Mosca migration deadlines** | Each asset gets "start by" and "complete by" years from X (how long data must stay secret) + Y (migration time) > Z (the quantum threat year, configurable, default 2035), capped by the 2029 Q-SAFE target. Status is Overdue, Start now, Plan now or On track. |
+| **Mosca migration deadlines** | Each asset gets "start by" and "complete by" years from X (how long data must stay secret) + Y (migration time) > Z (the quantum threat year, configurable, default 2035), capped at 2029, the reported Q-SAFE goal, as a planning assumption. Status is Overdue, Start now, Plan now or On track. |
 | **Third-party PQ readiness** | A vendor register for CDNs, payment gateways, core banking, HSMs and similar suppliers. Each vendor's endpoint scan (evidence) is compared with its answers (attestation), and contradictions are flagged. Its PQ target year is checked against the Mosca deadline of the assets that depend on it, so vendors are rated Blocking, At risk, On track or Ready, with concrete actions for each. |
 | **CBOM export** | A CycloneDX 1.6 cryptographic-asset BOM with protocols, key exchanges, certificates and algorithms. Each entry carries NIST quantum security levels, PQ status and the Mosca deadline. |
 | **Quantum-safe payment demo** | An ISO 20022-style payment signed with hybrid ECDSA P-256 + ML-DSA-65 and encrypted with hybrid X25519 + ML-KEM-768. The demo shows tamper detection, simulates a harvest-now-decrypt-later attacker, and benchmarks hybrid against classical. |
@@ -40,8 +41,8 @@ These are single-core timings on a developer laptop; run `GET /api/pqc/benchmark
 | Bytes added per message | ~100 B | ~4.5 KB |
 | Throughput | | **~1,000+ payments/second/core** |
 
-Hybrid protection adds under 1 ms per payment. This answers Q-SAFE's concern that new cryptography could slow down
-real-time payments.
+Hybrid protection adds under 1 ms per payment. This speaks to the common concern that new cryptography could slow
+down real-time payments.
 
 ## Quick start
 
